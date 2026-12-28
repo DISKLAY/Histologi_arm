@@ -24,11 +24,11 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET'||(request.cache==='only-if-cached'&&request.mode!=='same-origin'))return
  const url=new URL(request.url)
  if(url.origin!==self.location.origin)return
- if(url.pathname.includes('/wasm/'))event.respondWith(runtimeAsset(request))
+ if(url.pathname.includes('/wasm/'))event.respondWith(runtimeAsset(request,event))
  else event.respondWith(appAsset(request))
 })
 
-async function runtimeAsset(request){
+async function runtimeAsset(request,event){
  const cache=await caches.open(WASM_CACHE)
  const cached=await cache.match(request)
  if(cached)return cached
@@ -39,8 +39,9 @@ async function runtimeAsset(request){
   const headers=new Headers(response.headers)
   headers.delete('Content-Encoding')
   headers.delete('Content-Length')
-  try{await cache.put(request,new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers}))}
-  catch(error){console.warn('Could not cache local Office runtime.',error)}
+  const cacheWrite=cache.put(request,new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers}))
+   .catch(error=>console.warn('Could not cache local Office runtime.',error))
+  event.waitUntil(cacheWrite)
  }
  return response
 }

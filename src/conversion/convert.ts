@@ -27,7 +27,7 @@ export async function convertFile(file:File,kind:Kind,layout:Layout,onNote:(note
 export async function preloadOffice(onNote:(note:string)=>void=()=>{}):Promise<boolean>{
   try{
     onNote('Загружаем Office-движок (~50 МБ) и сохраняем для работы без сети…')
-    await preloadRuntimeAssets()
+    await preloadRuntimeAssets(onNote)
     await startOffice()
     const cacheStatus=await runtimeAssetsCached()
     if(!cacheStatus.ready){
@@ -65,7 +65,19 @@ async function runOfficeJob(helper:Helper,file:File,kind:OfficeKind,layout:Layou
 }
 const runtimeFiles=['soffice.js','soffice.wasm','soffice.data','soffice.data.js.metadata','qtloader.js','qtlogo.svg']
 function runtimeUrl(file:string){return new URL(file,new URL(`${BASE}wasm/2025-05-13/`,document.baseURI)).href}
-async function preloadRuntimeAssets(){for(const file of runtimeFiles){const response=await fetch(runtimeUrl(file));if(!response.ok)throw new Error(`Не удалось загрузить локальный файл Office-движка: ${file}`)}}
+async function preloadRuntimeAssets(onNote:(note:string)=>void){
+  for(const file of runtimeFiles){
+    const url=runtimeUrl(file)
+    onNote(`Загружаем и сохраняем ${file}…`)
+    const response=await fetch(url)
+    if(!response.ok)throw new Error(`Не удалось загрузить локальный файл Office-движка: ${file} (HTTP ${response.status})`)
+    const deadline=Date.now()+45_000
+    while(!await caches.match(url)){
+      if(Date.now()>deadline)throw new Error(`Файл ${file} загружен, но не сохранился в офлайн-кэше. Проверь место в хранилище браузера.`)
+      await new Promise(resolve=>setTimeout(resolve,250))
+    }
+  }
+}
 async function runtimeAssetsCached():Promise<{ready:boolean;missing:string[]}>{
   if(!('caches'in window))return {ready:false,missing:['Cache Storage API']}
   const required=[...runtimeFiles.map(runtimeUrl),new URL(`${BASE}vendor/zetajs/1.2.0/zeta.js`,document.baseURI).href,ZETA_HELPER_URL,new URL(`${BASE}precache-manifest.json`,document.baseURI).href]

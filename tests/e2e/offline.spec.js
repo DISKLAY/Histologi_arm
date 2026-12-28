@@ -43,7 +43,13 @@ test('PWA shell and DOCX to PDF keep working after network is disabled',async({p
  const wasmMagic=await page.evaluate(async()=>Array.from(new Uint8Array(await (await fetch('./wasm/2025-05-13/soffice.wasm')).arrayBuffer()).slice(0,4)))
  console.log('Decompressed WASM signature:',wasmMagic)
  expect(wasmMagic).toEqual([0,97,115,109])
- await page.waitForFunction(()=>document.querySelector('#engine-state')?.textContent.includes('Office-движок готов'),null,{timeout:150_000})
+ await page.waitForFunction(()=>{
+  const state=document.querySelector('#engine-state')?.textContent||''
+  return state.includes('Office-движок готов')||state.includes('не удалось')||state.includes('не сохранился')||state.includes('не все файлы')||state.includes('аварийно')
+ },null,{timeout:180_000})
+ const engineMessage=await page.locator('#engine-state').textContent()
+ console.log('Office engine final state:',engineMessage)
+ expect(engineMessage).toContain('Office-движок готов')
  const cached=await page.evaluate(async()=>{
   const base=new URL('./wasm/2025-05-13/soffice.wasm',location.href)
   const required=[
