@@ -16,9 +16,9 @@
     "cap:sync": "npm run build && cap sync android"
   },
   "dependencies": {
-    "@capacitor/core": "^9.2.1",
-    "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/share": "^9.0.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/share": "^8.0.4",
     "@jspawn/ghostscript-wasm": "^0.0.2",
     "@neslinesli93/qpdf-wasm": "^0.3.1",
     "@pdf-lib/fontkit": "^1.1.1",
@@ -28,8 +28,8 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
-    "@capacitor/android": "^9.2.1",
-    "@capacitor/cli": "^9.2.1",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/rus": "^1.0.0",
     "tesseract.js-core": "^7.0.0",
