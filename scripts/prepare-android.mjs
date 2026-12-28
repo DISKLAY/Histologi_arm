@@ -36,6 +36,12 @@ if (!gradle.includes('androidx.webkit:webkit:1.18.0')) {
 const manifestPath = join(appDir, 'src', 'main', 'AndroidManifest.xml')
 let manifest = await readFile(manifestPath, 'utf8')
 manifest = manifest.replace(/\s*<uses-permission android:name="android.permission.INTERNET"\s*\/>\s*/g, '\n')
+if (!manifest.includes('xmlns:tools=')) {
+  manifest = manifest.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ')
+}
+if (!manifest.includes('tools:node="remove"')) {
+  manifest = manifest.replace('<application', '<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />\n    <application')
+}
 if (!manifest.includes('android:usesCleartextTraffic="false"')) {
   manifest = manifest.replace('<application', '<application android:usesCleartextTraffic="false"')
 }
