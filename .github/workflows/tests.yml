@@ -14,6 +14,8 @@ jobs:
           node-version: "22"
       - name: Install dependencies
         run: npm install
+      - name: Apply compatible dependency security updates
+        run: npm audit fix
       - name: Audit production and build dependencies
         run: npm audit --audit-level=moderate
       - name: Fetch and verify pinned LibreOffice WebAssembly

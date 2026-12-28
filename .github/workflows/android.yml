@@ -19,6 +19,8 @@ jobs:
           packages: 'platform-tools,platforms;android-36,build-tools;36.0.0'
       - name: Install dependencies
         run: npm install
+      - name: Apply compatible dependency security updates
+        run: npm audit fix
       - name: Fetch and verify pinned Office runtime
         run: npm run fetch:wasm
       - name: Build web assets
