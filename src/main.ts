@@ -1,15 +1,9 @@
 import './styles.css';
 import { renderMerge, renderSplit } from './ui/mergeSplit';
 import { renderCompress } from './ui/compress';
+import { renderOcr } from './ui/ocr';
 
 type ToolId = 'merge' | 'split' | 'compress' | 'ocr';
-
-const TITLES: Record<ToolId, string> = {
-  merge: 'Объединение PDF',
-  split: 'Разделение PDF',
-  compress: 'Сжатие PDF',
-  ocr: 'OCR сканов',
-};
 
 function panelEl(): HTMLElement {
   const panel = document.getElementById('panel');
@@ -33,8 +27,9 @@ function showTool(tool: ToolId): void {
     case 'compress':
       renderCompress(panel);
       break;
-    default:
-      panel.innerHTML = `<h2>${TITLES[tool]}</h2><p class="muted">Инструмент будет добавлен в следующих коммитах.</p>`;
+    case 'ocr':
+      renderOcr(panel);
+      break;
   }
 }
 
