@@ -1,4 +1,6 @@
 import './styles.css';
+import { renderMerge, renderSplit } from './ui/mergeSplit';
+
 type ToolId = 'merge' | 'split' | 'compress' | 'ocr';
 
 const TITLES: Record<ToolId, string> = {
@@ -8,14 +10,28 @@ const TITLES: Record<ToolId, string> = {
   ocr: 'OCR сканов',
 };
 
-function showTool(tool: ToolId): void {
+function panelEl(): HTMLElement {
   const panel = document.getElementById('panel');
   if (!panel) throw new Error('Не найден контейнер #panel');
+  return panel;
+}
+
+function showTool(tool: ToolId): void {
+  const panel = panelEl();
   panel.setAttribute('aria-labelledby', `tab-${tool}`);
-  panel.innerHTML = `<h2>${TITLES[tool]}</h2><p class="muted">Инструмент будет добавлен в следующих коммитах.</p>`;
   document.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((btn) => {
     btn.setAttribute('aria-selected', String(btn.dataset.tool === tool));
   });
+  switch (tool) {
+    case 'merge':
+      renderMerge(panel);
+      break;
+    case 'split':
+      renderSplit(panel);
+      break;
+    default:
+      panel.innerHTML = `<h2>${TITLES[tool]}</h2><p class="muted">Инструмент будет добавлен в следующих коммитах.</p>`;
+  }
 }
 
 document.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((btn) => {

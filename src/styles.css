@@ -9,3 +9,17 @@ body { margin: 0; padding: 16px; max-width: 880px; margin-inline: auto; }
 .tabs button:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
 .panel { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .panel h2 { margin-top: 0; font-size: 1.25rem; }
+.panel label { display: block; margin: 12px 0 6px; font-weight: 600; }
+.panel input[type="text"] { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #9aa3b0; border-radius: 8px; font: inherit; }
+.panel input[type="file"] { max-width: 100%; }
+.primary, .file-list button { min-height: 44px; min-width: 44px; border-radius: 8px; border: 1px solid #1f4e79; font: inherit; cursor: pointer; }
+.primary { margin-top: 12px; padding: 8px 16px; background: #1f4e79; color: #fff; }
+.primary:disabled, .file-list button:disabled { opacity: .45; cursor: not-allowed; }
+.primary:focus-visible, .file-list button:focus-visible, .panel input:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+.file-list { padding-left: 20px; overflow-wrap: anywhere; }
+.file-list li { display: flex; align-items: center; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+.file-list li > span { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.file-list button { background: #fff; color: #1f4e79; }
+.status { min-height: 1.4em; margin: 12px 0 0; overflow-wrap: anywhere; }
+.status[data-kind="ok"] { color: #1d6b2f; }
+.status[data-kind="error"] { color: #a4161a; }
