@@ -9,18 +9,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools,platforms;android-36,build-tools;36.0.0'
       - name: Install dependencies
         run: npm install
-      - name: Apply compatible dependency security updates
-        run: npm audit fix
       - name: Fetch and verify pinned Office runtime
         run: npm run fetch:wasm
       - name: Build web assets

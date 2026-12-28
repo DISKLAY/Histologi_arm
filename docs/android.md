@@ -4,7 +4,7 @@ The Android app is a native Capacitor shell around the same web application used
 
 ## Build
 
-Requirements: Node.js 20+, Android Studio, Android SDK, and JDK 17.
+Requirements: Node.js 24+, Android Studio, Android SDK 36, and JDK 21. Capacitor 9 requires Android 8.0 (API 26) or newer.
 
 ```bash
 npm install
