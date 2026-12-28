@@ -16,19 +16,21 @@
     "android:sync": "npm run build && npm run android:prepare && npx cap sync android"
   },
   "dependencies": {
-    "@capacitor/android": "7.4.3",
-    "@capacitor/core": "7.4.3",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
     "jszip": "3.10.2",
     "pdf-to-docx-browser": "0.2.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "7.4.3",
+    "@capacitor/cli": "7.6.11",
     "vite": "8.4.6",
     "vitest": "5.1.2",
     "typescript": "5.7.3",
     "@playwright/test": "1.60.0"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }
