@@ -1,5 +1,5 @@
 const APP_CACHE='pdf-workbench-app-v3'
-const WASM_CACHE='pdf-workbench-office-2025-05-13'
+const WASM_CACHE='pdf-workbench-office-2025-05-13-v2'
 
 self.addEventListener('install',event=>{
  self.skipWaiting()
