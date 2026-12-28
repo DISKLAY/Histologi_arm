@@ -1,11 +1,11 @@
 import { countPages } from '../pdf/pdf';
-import { saveFile } from '../platform/save';
 import { ocrPdf } from '../ocr/ocrPdf';
 import { el, showStatus, readFile, baseName } from './dom';
+import { renderResult } from './result';
 
 const LONG_DOCUMENT_PAGES = 100;
 
-/** OCR сканов: распознаёт русский и английский текст, сохраняет searchable PDF. */
+/** OCR сканов: распознаёт русский и английский текст, показывает searchable PDF с кнопкой сохранения. */
 export function renderOcr(panel: HTMLElement): void {
   let source: { name: string; bytes: Uint8Array; pages: number } | null = null;
   panel.innerHTML = '';
@@ -14,10 +14,12 @@ export function renderOcr(panel: HTMLElement): void {
   const label = el('label', { for: 'ocr-input' }, 'Выберите PDF со сканами');
   const warning = el('p', { class: 'muted', role: 'note' });
   const status = el('p', { class: 'status', role: 'status', 'aria-live': 'polite' });
-  const run = el('button', { type: 'button', class: 'primary', disabled: '' }, 'Распознать и сохранить');
+  const result = el('div');
+  const run = el('button', { type: 'button', class: 'primary', disabled: '' }, 'Распознать');
 
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
+    result.replaceChildren();
     if (!file) return;
     try {
       const bytes = await readFile(file);
@@ -38,13 +40,18 @@ export function renderOcr(panel: HTMLElement): void {
   run.addEventListener('click', async () => {
     if (!source) return;
     run.disabled = true;
+    result.replaceChildren();
     const { name, bytes, pages } = source;
     try {
-      const result = await ocrPdf(bytes, ({ page, total }) => {
+      const out = await ocrPdf(bytes, ({ page, total }) => {
         showStatus(status, `Распознаю страницу ${page} из ${total}…`);
       });
-      await saveFile(`${baseName(name)}_ocr.pdf`, result);
-      showStatus(status, `Готово: ${pages} стр., текст можно искать и выделять.`, 'ok');
+      showStatus(status, '');
+      renderResult(result, {
+        title: 'Текст распознан',
+        details: `Страниц: ${pages}. В файле текст можно искать и выделять.`,
+        files: [{ name: `${baseName(name)}_ocr.pdf`, bytes: out }],
+      });
     } catch (error) {
       showStatus(status, (error as Error).message, 'error');
     } finally {
@@ -60,5 +67,6 @@ export function renderOcr(panel: HTMLElement): void {
     warning,
     run,
     status,
+    result,
   );
 }

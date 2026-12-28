@@ -26,7 +26,7 @@ export default defineConfig({
       },
       workbox: {
         // Весь билд, включая WASM и языковые данные OCR, доступен офлайн.
-        globPatterns: ['**/*.{js,css,html,svg,wasm,ttf,gz,json,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,wasm,ttf,woff2,gz,json,webmanifest}'],
         maximumFileSizeToCacheInBytes: 40 * 1024 * 1024,
       },
     }),

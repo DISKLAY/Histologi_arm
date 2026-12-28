@@ -22,3 +22,10 @@ export function readFile(file: File): Promise<Uint8Array> {
 export function baseName(name: string): string {
   return name.replace(/\.pdf$/i, '') || 'документ';
 }
+
+/** Человекочитаемый размер: «812 КБ», «1,6 МБ». */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} Б`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} КБ`;
+  return `${(bytes / 1024 / 1024).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} МБ`;
+}

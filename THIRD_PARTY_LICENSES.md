@@ -16,6 +16,7 @@
 | @tesseract.js-data/rus, @tesseract.js-data/eng | 1.0.0 | MIT (упаковка) | Упаковка языковых данных rus и eng |
 | @capacitor/core, /android, /cli, /filesystem, /share | 8.x | MIT | Упаковка в APK, запись и отправка файлов |
 | vite-plugin-pwa | 2.0.0 | MIT | PWA и офлайн-кэш |
+| @fontsource/pt-sans, @fontsource/pt-serif | 6.x | OFL-1.1 (шрифты ParaType, кириллица) | Шрифты интерфейса, работают офлайн |
 
 ## Языковые данные и шрифт (попадают в сборку)
 

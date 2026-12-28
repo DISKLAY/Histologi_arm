@@ -32,6 +32,13 @@ jobs:
       - name: Сборка веб-приложения и копирование в Android-проект
         run: npm run cap:sync
 
+      - name: Установка платформы Android 36 и build-tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER=sdkmanager
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+
       - name: Сборка debug-APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon

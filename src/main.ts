@@ -1,3 +1,7 @@
+import '@fontsource/pt-serif/400.css';
+import '@fontsource/pt-serif/700.css';
+import '@fontsource/pt-sans/400.css';
+import '@fontsource/pt-sans/700.css';
 import './styles.css';
 import { renderMerge, renderSplit } from './ui/mergeSplit';
 import { renderCompress } from './ui/compress';

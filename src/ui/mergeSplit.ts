@@ -1,7 +1,7 @@
 import { countPages, extractPages, mergePdfs } from '../pdf/pdf';
 import { parseRanges, RangeError } from '../pdf/ranges';
-import { saveFile } from '../platform/save';
 import { el, showStatus, readFile, baseName } from './dom';
+import { renderResult, type ResultFile } from './result';
 
 interface PdfItem {
   name: string;
@@ -16,9 +16,11 @@ export function renderMerge(panel: HTMLElement): void {
   const label = el('label', { for: 'merge-input' }, 'Выберите PDF-файлы (можно несколько)');
   const list = el('ol', { class: 'file-list', 'aria-label': 'Порядок файлов' });
   const status = el('p', { class: 'status', role: 'status', 'aria-live': 'polite' });
-  const run = el('button', { type: 'button', class: 'primary', disabled: '' }, 'Объединить и сохранить');
+  const result = el('div');
+  const run = el('button', { type: 'button', class: 'primary', disabled: '' }, 'Собрать файл');
 
   const refresh = (): void => {
+    result.replaceChildren(); // любое изменение списка сбрасывает прежний результат
     list.innerHTML = '';
     items.forEach((item, index) => {
       const up = el('button', { type: 'button', 'aria-label': `Выше: ${item.name}` }, '↑');
@@ -60,11 +62,17 @@ export function renderMerge(panel: HTMLElement): void {
 
   run.addEventListener('click', async () => {
     run.disabled = true;
-    showStatus(status, 'Объединяю…');
+    result.replaceChildren();
+    showStatus(status, 'Собираю файл…');
     try {
       const merged = await mergePdfs(items.map((item) => item.bytes));
-      await saveFile('объединённый.pdf', merged);
-      showStatus(status, 'Готово: файл сохранён.', 'ok');
+      const pages = await countPages(merged);
+      showStatus(status, '');
+      renderResult(result, {
+        title: 'Файл собран',
+        details: `Страниц: ${pages}. Исходных файлов: ${items.length}.`,
+        files: [{ name: 'объединённый.pdf', bytes: merged }],
+      });
     } catch (error) {
       showStatus(status, (error as Error).message, 'error');
     } finally {
@@ -74,12 +82,13 @@ export function renderMerge(panel: HTMLElement): void {
 
   panel.append(
     el('h2', {}, 'Объединение PDF'),
-    el('p', { class: 'muted' }, 'Файлы объединяются в указанном порядке. Ничего не загружается в интернет.'),
+    el('p', { class: 'muted' }, 'Файлы соединяются в указанном порядке. Ничего не загружается в интернет.'),
     label,
     input,
     list,
     run,
     status,
+    result,
   );
   refresh();
 }
@@ -93,10 +102,12 @@ export function renderSplit(panel: HTMLElement): void {
   const ranges = el('input', { type: 'text', id: 'split-ranges', value: '1-', 'aria-describedby': 'split-hint', inputmode: 'numeric' });
   const hint = el('p', { id: 'split-hint', class: 'muted' }, 'Например: 1-3,5,9- — каждый фрагмент станет отдельным файлом.');
   const status = el('p', { class: 'status', role: 'status', 'aria-live': 'polite' });
-  const run = el('button', { type: 'button', class: 'primary', disabled: '' }, 'Разделить и сохранить');
+  const result = el('div');
+  const run = el('button', { type: 'button', class: 'primary', disabled: '' }, 'Разделить');
 
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
+    result.replaceChildren();
     if (!file) return;
     try {
       const bytes = await readFile(file);
@@ -121,14 +132,21 @@ export function renderSplit(panel: HTMLElement): void {
       return;
     }
     run.disabled = true;
+    result.replaceChildren();
     const base = baseName(source.name);
+    const parts: ResultFile[] = [];
     try {
       for (let index = 0; index < groups.length; index += 1) {
-        showStatus(status, `Сохраняю часть ${index + 1} из ${groups.length}…`);
-        const part = await extractPages(source.bytes, groups[index]);
-        await saveFile(`${base}_часть${index + 1}.pdf`, part);
+        showStatus(status, `Готовлю часть ${index + 1} из ${groups.length}…`);
+        const bytes = await extractPages(source.bytes, groups[index]);
+        parts.push({ name: `${base}_часть${index + 1}.pdf`, bytes });
       }
-      showStatus(status, `Готово: сохранено файлов: ${groups.length}.`, 'ok');
+      showStatus(status, '');
+      renderResult(result, {
+        title: parts.length === 1 ? 'Файл готов' : `Файлов готово: ${parts.length}`,
+        details: `Из «${source.name}» (${source.pages} стр.).`,
+        files: parts,
+      });
     } catch (error) {
       showStatus(status, (error as Error).message, 'error');
     } finally {
@@ -145,5 +163,6 @@ export function renderSplit(panel: HTMLElement): void {
     hint,
     run,
     status,
+    result,
   );
 }

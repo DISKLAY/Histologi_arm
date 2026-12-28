@@ -11,10 +11,28 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** Надпись на кнопке сохранения: в браузере — «Скачать», в APK — «Сохранить». */
+export function downloadLabel(): string {
+  return Capacitor.isNativePlatform() ? 'Сохранить' : 'Скачать';
+}
+
+/** Пояснение, куда попадёт файл. Показывается до нажатия кнопки. */
+export function deliveryNote(): string {
+  return Capacitor.isNativePlatform()
+    ? 'По кнопке откроется меню «Поделиться»: выберите «Файлы» или другое приложение.'
+    : 'По кнопке файл скачается в папку загрузок браузера (обычно «Загрузки»).';
+}
+
+/** Текст статуса после нажатия кнопки. */
+export function saveNotice(name: string): string {
+  return Capacitor.isNativePlatform()
+    ? `Меню «Поделиться» открыто для «${name}».`
+    : `Загрузка началась: «${name}». Проверьте папку загрузок.`;
+}
+
 /**
- * Сохранение результата.
- * В браузере и PWA — скачивание. В APK — запись во временную папку и системное меню «Поделиться»
- * (оттуда можно сохранить в «Файлы» или отправить в другое приложение).
+ * Сохранение результата. Вызывается только по нажатию кнопки пользователя.
+ * В браузере и PWA — скачивание. В APK — запись во временную папку и меню «Поделиться».
  */
 export async function saveFile(name: string, bytes: Uint8Array): Promise<void> {
   if (Capacitor.isNativePlatform()) {
