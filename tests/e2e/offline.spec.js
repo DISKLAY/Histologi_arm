@@ -38,6 +38,20 @@ test('PWA shell and DOCX to PDF keep working after network is disabled',async({p
   return {controller:!!navigator.serviceWorker.controller,registrations:registrations.map(reg=>({active:reg.active?.state,script:reg.active?.scriptURL})),isolated:crossOriginIsolated,state:document.querySelector('#engine-state')?.textContent,online:navigator.onLine}
  })
  console.log('Offline bootstrap readiness:',readiness)
+ const cacheAudit=await page.evaluate(async()=>{
+  const helper=new URL('./vendor/zetajs/1.2.0/zetaHelper.js',location.href).href
+  const zeta=new URL('./vendor/zetajs/1.2.0/zeta.js',location.href).href
+  const manifestUrl=new URL('./precache-manifest.json',location.href).href
+  const manifestResponse=await caches.match(manifestUrl)
+  const manifest=manifestResponse?await manifestResponse.json():null
+  const entries=await Promise.all((await caches.keys()).map(async name=>{
+   const cache=await caches.open(name)
+   const keys=await cache.keys()
+   return {name,hasHelper:keys.some(request=>request.url===helper),hasZeta:keys.some(request=>request.url===zeta),count:keys.length}
+  }))
+  return {helperCached:!!await caches.match(helper),zetaCached:!!await caches.match(zeta),manifestIncludesHelper:manifest?.includes('vendor/zetajs/1.2.0/zetaHelper.js'),manifestIncludesZeta:manifest?.includes('vendor/zetajs/1.2.0/zeta.js'),entries}
+ })
+ console.log('Offline cache audit:',cacheAudit)
  expect(readiness.controller).toBe(true)
  expect(readiness.isolated).toBe(true)
  const wasmMagic=await page.evaluate(async()=>Array.from(new Uint8Array(await (await fetch('./wasm/2025-05-13/soffice.wasm')).arrayBuffer()).slice(0,4)))
