@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1f4e79" />
+    <meta name="description" content="Офлайн-работа с PDF: объединение, разделение, сжатие и OCR. Всё на вашем устройстве." />
+    <title>PDF-инструменты</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>PDF-инструменты</h1>
+      <p class="muted">Файлы не покидают устройство. Работает без интернета.</p>
+    </header>
+    <nav class="tabs" role="tablist" aria-label="Инструменты">
+      <button role="tab" id="tab-merge" aria-controls="panel" data-tool="merge" aria-selected="true">Объединить</button>
+      <button role="tab" id="tab-split" aria-controls="panel" data-tool="split" aria-selected="false">Разделить</button>
+      <button role="tab" id="tab-compress" aria-controls="panel" data-tool="compress" aria-selected="false">Сжать</button>
+      <button role="tab" id="tab-ocr" aria-controls="panel" data-tool="ocr" aria-selected="false">OCR</button>
+    </nav>
+    <main id="panel" role="tabpanel" aria-labelledby="tab-merge" class="panel"></main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
