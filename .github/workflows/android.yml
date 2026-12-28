@@ -16,9 +16,11 @@ jobs:
           java-version: "21"
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools,platforms;android-36,build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - name: Install dependencies
         run: npm install
+      - name: Audit production and build dependencies
+        run: npm audit --audit-level=moderate
       - name: Fetch and verify pinned Office runtime
         run: npm run fetch:wasm
       - name: Build web assets
