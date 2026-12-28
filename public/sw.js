@@ -24,26 +24,29 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET'||(request.cache==='only-if-cached'&&request.mode!=='same-origin'))return
  const url=new URL(request.url)
  if(url.origin!==self.location.origin)return
- if(url.pathname.includes('/wasm/'))event.respondWith(runtimeAsset(request,event))
- else event.respondWith(appAsset(request))
+ if(url.pathname.includes('/wasm/')){
+  const responsePromise=runtimeAsset(request)
+  event.waitUntil(responsePromise.then(response=>storeRuntimeAsset(request,response)).catch(error=>console.warn('Could not cache local Office runtime.',error)))
+  event.respondWith(responsePromise)
+ }else event.respondWith(appAsset(request))
 })
 
-async function runtimeAsset(request,event){
+async function runtimeAsset(request){
  const cache=await caches.open(WASM_CACHE)
  const cached=await cache.match(request)
- if(cached)return cached
- const response=await fetch(request)
- if(response.ok){
-  // Fetch exposes a decoded body even when the origin sent Content-Encoding: br.
-  // Cache that decoded body without the stale wire-encoding metadata.
-  const headers=new Headers(response.headers)
-  headers.delete('Content-Encoding')
-  headers.delete('Content-Length')
-  const cacheWrite=cache.put(request,new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers}))
-   .catch(error=>console.warn('Could not cache local Office runtime.',error))
-  event.waitUntil(cacheWrite)
- }
- return response
+ return cached||fetch(request)
+}
+
+async function storeRuntimeAsset(request,response){
+ if(!response.ok)return
+ const cache=await caches.open(WASM_CACHE)
+ if(await cache.match(request))return
+ // Fetch exposes a decoded body even when the origin sent Content-Encoding: br.
+ // Cache that decoded body without the stale wire-encoding metadata.
+ const headers=new Headers(response.headers)
+ headers.delete('Content-Encoding')
+ headers.delete('Content-Length')
+ await cache.put(request,new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers}))
 }
 
 async function appAsset(request){
