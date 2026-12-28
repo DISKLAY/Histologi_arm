@@ -4,10 +4,14 @@ function offlinePrecacheManifest(){
  return {
   name:'offline-precache-manifest',
   generateBundle(_options,bundle){
-   const files=Object.values(bundle)
+   const bundledFiles=Object.values(bundle)
     .filter(item=>item.type==='chunk'||item.type==='asset')
     .map(item=>item.fileName)
     .filter(name=>!name.endsWith('.map')&&name!=='precache-manifest.json'&&!name.startsWith('wasm/'))
+   // Public files are copied after Rollup and are not present in the bundle object.
+   // ZetaJS is dynamically imported at runtime, so it must be precached explicitly.
+   const publicFiles=['vendor/zetajs/1.2.0/zeta.js','vendor/zetajs/1.2.0/zetaHelper.js']
+   const files=[...bundledFiles,...publicFiles]
    this.emitFile({type:'asset',fileName:'precache-manifest.json',source:JSON.stringify(files)})
   }
  }
