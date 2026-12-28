@@ -23,3 +23,7 @@ body { margin: 0; padding: 16px; max-width: 880px; margin-inline: auto; }
 .status { min-height: 1.4em; margin: 12px 0 0; overflow-wrap: anywhere; }
 .status[data-kind="ok"] { color: #1d6b2f; }
 .status[data-kind="error"] { color: #a4161a; }
+.presets { border: 1px solid #c9d1dc; border-radius: 10px; padding: 8px 12px; margin: 12px 0 0; }
+.presets legend { font-weight: 600; padding: 0 4px; }
+.preset-option { display: flex !important; align-items: flex-start; gap: 10px; font-weight: 400 !important; margin: 8px 0 !important; min-height: 44px; }
+.preset-option input { margin-top: 4px; width: 20px; height: 20px; flex: 0 0 auto; }

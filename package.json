@@ -17,6 +17,7 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.3",
+    "@jspawn/ghostscript-wasm": "^0.0.2",
     "@neslinesli93/qpdf-wasm": "^0.3.1",
     "@pdf-lib/fontkit": "^1.1.1",
     "pdf-lib": "^1.17.1",

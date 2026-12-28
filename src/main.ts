@@ -1,5 +1,6 @@
 import './styles.css';
 import { renderMerge, renderSplit } from './ui/mergeSplit';
+import { renderCompress } from './ui/compress';
 
 type ToolId = 'merge' | 'split' | 'compress' | 'ocr';
 
@@ -28,6 +29,9 @@ function showTool(tool: ToolId): void {
       break;
     case 'split':
       renderSplit(panel);
+      break;
+    case 'compress':
+      renderCompress(panel);
       break;
     default:
       panel.innerHTML = `<h2>${TITLES[tool]}</h2><p class="muted">Инструмент будет добавлен в следующих коммитах.</p>`;
