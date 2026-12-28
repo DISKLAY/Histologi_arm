@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "PDF Workbench — офлайн-инструменты",
+  "short_name": "PDF Workbench",
+  "description": "Локальная обработка PDF и Word без отправки документов на сервер.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

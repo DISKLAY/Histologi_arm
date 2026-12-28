@@ -1,12 +1,31 @@
 {
-  "name": "histologi-arm",
-  "version": "1.0.0",
+  "name": "pdf-workbench",
   "private": true,
-  "description": "Отдельный статический тренажёр по гистологическим препаратам",
+  "version": "0.2.0",
+  "type": "module",
   "scripts": {
-    "start": "python3 -m http.server 8080 --bind 0.0.0.0",
-    "test": "node --test tests/*.test.js",
-    "check": "node --check js/app.js && node --check js/data/preparations.js"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "fetch:wasm": "node scripts/fetch-wasm.mjs",
+    "test": "vitest run src",
+    "prebuild": "npm run fetch:wasm",
+    "predev": "npm run fetch:wasm",
+    "test:e2e": "playwright test"
   },
-  "license": "UNLICENSED"
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "jszip": "3.10.2",
+    "pdf-to-docx-browser": "0.2.1"
+  },
+  "devDependencies": {
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "typescript": "5.7.3",
+    "@playwright/test": "1.60.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

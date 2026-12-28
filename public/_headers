@@ -1,0 +1,13 @@
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+
+/wasm/2025-05-13/soffice.wasm
+  Content-Type: application/wasm
+  Content-Encoding: br
+  Cross-Origin-Resource-Policy: same-origin
+
+/wasm/2025-05-13/soffice.data
+  Content-Encoding: br
+  Cross-Origin-Resource-Policy: same-origin
