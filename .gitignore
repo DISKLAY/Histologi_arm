@@ -1,0 +1,27 @@
+# Скилы хранятся в репозитории (коммитим .agents/skills/ и skills-lock.json).
+# npx skills add создаёт .claude/ как побочный эффект — он не нужен в репо.
+.claude/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# OS / редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Временные артефакты
+dist/
+build/
+.cache/
+*.log
