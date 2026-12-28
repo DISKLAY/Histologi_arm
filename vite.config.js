@@ -7,7 +7,7 @@ function offlinePrecacheManifest(){
    const files=Object.values(bundle)
     .filter(item=>item.type==='chunk'||item.type==='asset')
     .map(item=>item.fileName)
-    .filter(name=>!name.endsWith('.map')&&name!=='precache-manifest.json')
+    .filter(name=>!name.endsWith('.map')&&name!=='precache-manifest.json'&&!name.startsWith('wasm/'))
    this.emitFile({type:'asset',fileName:'precache-manifest.json',source:JSON.stringify(files)})
   }
  }

@@ -1,4 +1,4 @@
-const APP_CACHE='pdf-workbench-app-v2'
+const APP_CACHE='pdf-workbench-app-v3'
 const WASM_CACHE='pdf-workbench-office-2025-05-13'
 
 self.addEventListener('install',event=>{
@@ -33,9 +33,15 @@ async function runtimeAsset(request){
  const cached=await cache.match(request)
  if(cached)return cached
  const response=await fetch(request)
- if(response.ok){try{await cache.put(request,response.clone())}catch(error){console.warn('Could not cache local Office runtime.',error)}}
- // Return the original response: the static host's Content-Encoding: br header
- // is required for the browser to transparently decompress the pinned payload.
+ if(response.ok){
+  // Fetch exposes a decoded body even when the origin sent Content-Encoding: br.
+  // Cache that decoded body without the stale wire-encoding metadata.
+  const headers=new Headers(response.headers)
+  headers.delete('Content-Encoding')
+  headers.delete('Content-Length')
+  try{await cache.put(request,new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers}))}
+  catch(error){console.warn('Could not cache local Office runtime.',error)}
+ }
  return response
 }
 
@@ -51,12 +57,11 @@ async function appAsset(request){
   if(!response)throw error
  }
  const headers=new Headers(response.headers)
- // Fetch responses have decoded bodies; do not carry a stale encoding/length header
- // into a synthetic response when adding cross-origin isolation headers.
  headers.delete('Content-Encoding')
  headers.delete('Content-Length')
  headers.set('Cross-Origin-Opener-Policy','same-origin')
  headers.set('Cross-Origin-Embedder-Policy','require-corp')
  headers.set('Cross-Origin-Resource-Policy','same-origin')
+ headers.set('Document-Isolation-Policy','isolate-and-require-corp')
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers})
 }

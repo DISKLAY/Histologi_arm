@@ -17,17 +17,31 @@ const pending=new Map<number,{resolve:()=>void;reject:(error:Error)=>void}>()
 export async function convertFile(file:File,kind:Kind,layout:Layout,onNote:(note:string|undefined)=>void):Promise<Blob>{
   if(kind==='image')return imageToPdf(file,layout)
   if(kind==='writer')validateDocxArchive(await file.arrayBuffer())
-  if(!officeReady)onNote(await runtimeAssetsCached()?'Запускаем LibreOffice…':'Загружаем локальный движок LibreOffice (~50 МБ)…')
+  if(!officeReady)onNote((await runtimeAssetsCached()).ready?'Запускаем LibreOffice…':'Загружаем локальный движок LibreOffice (~50 МБ)…')
   const helper=await startOffice()
   onNote('Конвертируем документ…')
   const output=await runOfficeJob(helper,file,kind,layout)
   onNote(undefined)
   return new Blob([output],{type:'application/pdf'})
 }
-export async function preloadOffice(onNote:(note:string)=>void=()=>{}):Promise<boolean>{try{onNote('Загружаем Office-движок (~50 МБ) и сохраняем для работы без сети…');await preloadRuntimeAssets();await startOffice();if(!await runtimeAssetsCached()){onNote('Office запустился, но не все файлы движка попали в офлайн-кэш. Проверь свободное место браузера.');return false}onNote('Office-движок готов. Приложение подготовлено для офлайн-работы.');return true}catch(error){onNote(error instanceof Error?error.message:'Не удалось подготовить Office-движок.');return false}}
+export async function preloadOffice(onNote:(note:string)=>void=()=>{}):Promise<boolean>{
+  try{
+    onNote('Загружаем Office-движок (~50 МБ) и сохраняем для работы без сети…')
+    await preloadRuntimeAssets()
+    await startOffice()
+    const cacheStatus=await runtimeAssetsCached()
+    if(!cacheStatus.ready){
+      onNote(`LibreOffice запустился, но не удалось подтвердить офлайн-кэш: ${cacheStatus.missing.join(', ')}. Проверь свободное место браузера.`)
+      return false
+    }
+    onNote('Office-движок готов. Приложение подготовлено для офлайн-работы.')
+    return true
+  }catch(error){onNote(error instanceof Error?error.message:'Не удалось подготовить Office-движок.');return false}
+}
 function startOffice():Promise<Helper>{office??=bootOffice().catch(error=>{office=undefined;throw error});return office}
 async function bootOffice():Promise<Helper>{
   if(!crossOriginIsolated)throw new Error('Браузер не включил cross-origin isolation. Перезагрузи приложение и проверь поддержку Service Worker.')
+  if(typeof SharedArrayBuffer==='undefined')throw new Error('Этот браузер не предоставляет SharedArrayBuffer; DOCX-конвертация недоступна.')
   const {ZetaHelperMain}=await import(/* @vite-ignore */ ZETA_HELPER_URL) as HelperModule
   return new Promise<Helper>((resolve,reject)=>{
     const fail=(reason:string)=>{const error=new Error(reason);window.removeEventListener('error',onLoadError,true);reject(error);for(const job of pending.values())job.reject(error);pending.clear();office=undefined}
@@ -52,4 +66,10 @@ async function runOfficeJob(helper:Helper,file:File,kind:OfficeKind,layout:Layou
 const runtimeFiles=['soffice.js','soffice.wasm','soffice.data','soffice.data.js.metadata','qtloader.js','qtlogo.svg']
 function runtimeUrl(file:string){return new URL(file,new URL(`${BASE}wasm/2025-05-13/`,document.baseURI)).href}
 async function preloadRuntimeAssets(){for(const file of runtimeFiles){const response=await fetch(runtimeUrl(file));if(!response.ok)throw new Error(`Не удалось загрузить локальный файл Office-движка: ${file}`)}}
-async function runtimeAssetsCached(){if(!('caches'in window))return false;const required=[...runtimeFiles.map(runtimeUrl),new URL(`${BASE}vendor/zetajs/1.2.0/zeta.js`,document.baseURI).href,ZETA_HELPER_URL,new URL(`${BASE}precache-manifest.json`,document.baseURI).href];for(const url of required)if(!await caches.match(url))return false;return true}
+async function runtimeAssetsCached():Promise<{ready:boolean;missing:string[]}>{
+  if(!('caches'in window))return {ready:false,missing:['Cache Storage API']}
+  const required=[...runtimeFiles.map(runtimeUrl),new URL(`${BASE}vendor/zetajs/1.2.0/zeta.js`,document.baseURI).href,ZETA_HELPER_URL,new URL(`${BASE}precache-manifest.json`,document.baseURI).href]
+  const missing:string[]=[]
+  for(const url of required)if(!await caches.match(url))missing.push(new URL(url).pathname.split('/').pop()||url)
+  return {ready:missing.length===0,missing}
+}
