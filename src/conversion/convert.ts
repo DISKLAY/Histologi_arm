@@ -72,7 +72,7 @@ async function preloadRuntimeAssets(onNote:(note:string)=>void){
     const response=await fetch(url)
     if(!response.ok)throw new Error(`Не удалось загрузить локальный файл Office-движка: ${file} (HTTP ${response.status})`)
     const deadline=Date.now()+45_000
-    while(!await caches.match(url)){
+    while(!await caches.match(url,{ignoreVary:true})){
       if(Date.now()>deadline)throw new Error(`Файл ${file} загружен, но не сохранился в офлайн-кэше. Проверь место в хранилище браузера.`)
       await new Promise(resolve=>setTimeout(resolve,250))
     }
@@ -82,6 +82,6 @@ async function runtimeAssetsCached():Promise<{ready:boolean;missing:string[]}>{
   if(!('caches'in window))return {ready:false,missing:['Cache Storage API']}
   const required=[...runtimeFiles.map(runtimeUrl),new URL(`${BASE}vendor/zetajs/1.2.0/zeta.js`,document.baseURI).href,ZETA_HELPER_URL,new URL(`${BASE}precache-manifest.json`,document.baseURI).href]
   const missing:string[]=[]
-  for(const url of required)if(!await caches.match(url))missing.push(new URL(url).pathname.split('/').pop()||url)
+  for(const url of required)if(!await caches.match(url,{ignoreVary:true}))missing.push(new URL(url).pathname.split('/').pop()||url)
   return {ready:missing.length===0,missing}
 }

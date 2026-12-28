@@ -49,7 +49,7 @@ test('PWA shell and DOCX to PDF keep working after network is disabled',async({p
    const keys=await cache.keys()
    return {name,hasHelper:keys.some(request=>request.url===helper),hasZeta:keys.some(request=>request.url===zeta),count:keys.length}
   }))
-  return {helperCached:!!await caches.match(helper),zetaCached:!!await caches.match(zeta),manifestIncludesHelper:manifest?.includes('vendor/zetajs/1.2.0/zetaHelper.js'),manifestIncludesZeta:manifest?.includes('vendor/zetajs/1.2.0/zeta.js'),entries}
+  return {helperCached:!!await caches.match(helper,{ignoreVary:true}),zetaCached:!!await caches.match(zeta,{ignoreVary:true}),manifestIncludesHelper:manifest?.includes('vendor/zetajs/1.2.0/zetaHelper.js'),manifestIncludesZeta:manifest?.includes('vendor/zetajs/1.2.0/zeta.js'),entries}
  })
  console.log('Offline cache audit:',cacheAudit)
  expect(readiness.controller).toBe(true)
@@ -73,7 +73,7 @@ test('PWA shell and DOCX to PDF keep working after network is disabled',async({p
    new URL('./vendor/zetajs/1.2.0/zetaHelper.js',location.href).href,
    new URL('./precache-manifest.json',location.href).href
   ]
-  return {runtime:!!await caches.match(base.href),allRequiredCached:await Promise.all(required.map(async url=>!!await caches.match(url))),controller:!!navigator.serviceWorker.controller}
+  return {runtime:!!await caches.match(base.href),allRequiredCached:await Promise.all(required.map(async url=>!!await caches.match(url,{ignoreVary:true}))),controller:!!navigator.serviceWorker.controller}
  })
  expect(cached.runtime).toBe(true)
  expect(cached.allRequiredCached.every(Boolean)).toBe(true)
