@@ -13,6 +13,10 @@ export async function ocrPdf(input: Uint8Array, onProgress: (p: OcrProgress) => 
   const opened = await openPdf(input);
   const { doc: pdf } = opened;
   const total = pdf.numPages;
+  if (total < 1) {
+    await opened.close();
+    throw new Error('В файле нет страниц');
+  }
   const engine = await createOcrEngine();
   try {
     const pages: OcrPage[] = [];
