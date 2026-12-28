@@ -1,0 +1,218 @@
+/* Палитра: «архивная папка». Бумага, чернила, один акцент — зелёный архивный штамп. */
+:root {
+  --paper: #e9ebe6;
+  --sheet: #fbfbf8;
+  --ink: #1f2320;
+  --ink-soft: #4f5751;
+  --rule: #b9bfb6;
+  --accent: #2e5e4e;
+  --accent-ink: #fbfbf8;
+  --focus: #c8962e;
+  --ok: #2e5e4e;
+  --error: #9b2c2c;
+
+  --serif: 'PT Serif', Georgia, 'Times New Roman', serif;
+  --sans: 'PT Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  padding: 1.25rem 1rem 3rem;
+  max-width: 40rem;
+}
+
+h1, h2 {
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Шапка: заголовок и правило снизу, без плашек. */
+.app-header {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.app-header h1 { font-size: clamp(1.75rem, 5vw, 2.25rem); }
+.app-header .muted { margin-top: 0.35rem; }
+
+.muted {
+  color: var(--ink-soft);
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+}
+
+/* Вкладки как ярлыки папки: активная вкладка сливается с панелью. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0 0 0 0.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+.tabs button {
+  flex: 1 1 8.5rem;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] {
+  background: var(--sheet);
+  border-color: var(--rule);
+  border-bottom-color: var(--sheet);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.panel {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-top: 0;
+  padding: 1.5rem 1.25rem 1.75rem;
+}
+.panel > h2 { margin-bottom: 0.5rem; font-size: 1.5rem; }
+.panel > .muted { margin-bottom: 1rem; }
+
+.panel label { display: block; margin: 1rem 0 0.4rem; font-weight: 700; }
+.panel input[type="file"] { display: block; max-width: 100%; font: inherit; }
+.panel input[type="text"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 2px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+}
+
+button { font: inherit; }
+
+.primary, .secondary, .file-list button {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.primary {
+  margin-top: 1.25rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.primary.small { margin-top: 0; min-height: 40px; padding: 0.4rem 1rem; }
+.secondary {
+  margin-top: 0.75rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+}
+.primary:disabled, .secondary:disabled, .file-list button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.file-list {
+  margin: 0.75rem 0 0;
+  padding: 0 0 0 1.25rem;
+  overflow-wrap: anywhere;
+}
+.file-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.file-list li > span { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.file-list button {
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.presets {
+  margin: 1rem 0 0;
+  padding: 0.5rem 1rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+.presets legend { font-weight: 700; padding: 0 0.25rem; }
+.preset-option {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0.5rem 0 !important;
+  min-height: 44px;
+  font-weight: 400 !important;
+  cursor: pointer;
+}
+.preset-option input { margin-top: 0.3rem; width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--accent); }
+
+.status { min-height: 1.4em; margin: 0.75rem 0 0; overflow-wrap: anywhere; }
+.status[data-kind="ok"] { color: var(--ok); }
+.status[data-kind="error"] { color: var(--error); font-weight: 700; }
+
+/* Результат — «квитанция»: пунктирный отрез отделяет его от инструмента. */
+.result {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 2px dotted var(--ink);
+  animation: reveal 0.3s ease-out both;
+}
+.result h2 { font-size: 1.35rem; margin-bottom: 0.4rem; }
+.result h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.result-details { margin: 0 0 0.5rem; }
+.result-list { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+.result-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.result-name { flex: 1 1 12rem; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.result-size { color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Фокус виден всегда и одинаково. */
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+@media (max-width: 30rem) {
+  .tabs button { flex: 1 1 45%; }
+  .panel { padding: 1.25rem 1rem 1.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

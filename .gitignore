@@ -25,3 +25,6 @@ dist/
 build/
 .cache/
 *.log
+
+# Сгенерированные офлайн-ассеты (npm run fetch-assets): языки и ядро OCR
+public/ocr/
