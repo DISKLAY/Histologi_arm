@@ -524,7 +524,13 @@ export default function App() {
 
       </main>
 
-      <footer><span>Полка PDF</span><button type="button" className="text-button" onClick={() => setModal('licenses')}>Лицензии</button></footer>
+      <footer>
+        <span>Полка PDF</span>
+        <div className="footer-actions">
+          <button type="button" className="text-button" onClick={() => setModal('licenses')}>Лицензии</button>
+          <a href="https://github.com/DISKLAY/Histologi_arm" target="_blank" rel="noreferrer">Открытый код на GitHub <Icon name="arrow" size={14} /></a>
+        </div>
+      </footer>
 
       {modal === 'install' && (
         <Modal title="Установить Полка PDF" onClose={() => setModal(null)}>

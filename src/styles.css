@@ -203,6 +203,7 @@ main { width: 100%; flex: 1; }
 footer { max-width: 1180px; width: calc(100% - 56px); margin: auto auto 0; padding: 20px 0 25px; display: flex; justify-content: space-between; gap: 15px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
 footer a { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-dark); text-decoration: none; }
 footer a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.footer-actions { display: flex; align-items: center; gap: 16px; }
 
 .modal-backdrop { position: fixed; z-index: 20; inset: 0; padding: 24px; display: grid; place-items: center; background: #102633a6; }
 .modal { width: min(590px, 100%); max-height: min(720px, 90vh); overflow: auto; border: 1px solid var(--line); border-radius: 3px; background: var(--paper-strong); box-shadow: 8px 8px 0 #102633; }

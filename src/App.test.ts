@@ -13,5 +13,7 @@ describe('интерфейс', () => {
     expect(html).toContain('Офлайн');
     expect(html).toContain('Установить приложение');
     expect(html).toContain('Файлы остаются на устройстве');
+    expect(html).toContain('https://github.com/DISKLAY/Histologi_arm');
+    expect(html).toContain('Открытый код на GitHub');
   });
 });
