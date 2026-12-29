@@ -75,6 +75,30 @@ async function stopChild(child, useProcessGroup = false) {
   if (useProcessGroup) await delay(300);
 }
 
+function makeSignatureFieldPdf() {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R /AcroForm << /SigFlags 3 /Fields [3 0 R] >> >>',
+    '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+    '<< /FT /Sig /T (Signature1) /V 6 0 R /Kids [5 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << >> /Annots [5 0 R] >>',
+    '<< /Type /Annot /Subtype /Widget /Parent 3 0 R /Rect [10 10 150 40] /P 4 0 R /F 4 >>',
+    '<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 0 0 0] /Contents <> >>',
+  ];
+  let pdf = '%PDF-1.7\n';
+  const offsets = [0];
+  objects.forEach((object, index) => {
+    offsets.push(pdf.length);
+    pdf += (index + 1) + ' 0 obj\n' + object + '\nendobj\n';
+  });
+  const xrefOffset = pdf.length;
+  pdf += 'xref\n0 7\n0000000000 65535 f \n';
+  for (let index = 1; index < offsets.length; index += 1) {
+    pdf += String(offsets[index]).padStart(10, '0') + ' 00000 n \n';
+  }
+  pdf += 'trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF\n';
+  return new TextEncoder().encode(pdf);
+}
+
 async function createFixture() {
   const document = await PDFDocument.create();
   document.addPage([300, 400]);
