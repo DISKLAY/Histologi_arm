@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,6 +46,17 @@ async function waitForTarget(browserProcess) {
     await delay(250);
   }
   throw new Error('Timed out waiting for the Chrome DevTools target.');
+}
+
+
+async function stopChild(child) {
+  if (!child || child.exitCode !== null) return;
+  child.kill('SIGTERM');
+  await Promise.race([once(child, 'exit').catch(() => undefined), delay(5000)]);
+  if (child.exitCode === null) {
+    child.kill('SIGKILL');
+    await Promise.race([once(child, 'exit').catch(() => undefined), delay(2000)]);
+  }
 }
 
 async function createFixture() {
@@ -163,8 +175,8 @@ async function main() {
     throw new Error('Timed out waiting for QPDF Worker result: ' + JSON.stringify(lastValue));
   } finally {
     if (cdp) cdp.socket.close();
-    if (browserProcess && browserProcess.exitCode === null) browserProcess.kill('SIGTERM');
-    if (server.exitCode === null) server.kill('SIGTERM');
+    await stopChild(browserProcess);
+    await stopChild(server);
     await rm(fixturePath, { force: true });
     await rm(profile, { recursive: true, force: true });
   }
