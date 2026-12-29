@@ -13,7 +13,8 @@
     "test": "vitest run",
     "android:add": "cap add android",
     "android:sync": "npm run build && cap sync android",
-    "android:apk": "npm run android:sync && cap build android"
+    "android:apk": "npm run android:sync && cap build android",
+    "benchmark:qpdf": "node scripts/benchmark-qpdf.mjs"
   },
   "dependencies": {
     "@arshad-shah/qpdf-wasm": "0.1.0",

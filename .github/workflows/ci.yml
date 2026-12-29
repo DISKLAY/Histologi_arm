@@ -29,3 +29,5 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Benchmark QPDF memory baseline
+        run: npm run benchmark:qpdf
