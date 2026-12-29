@@ -256,6 +256,7 @@ export default function App() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordChecking, setPasswordChecking] = useState(false);
   const activeRef = useRef(active);
+  const addingRef = useRef(false);
   const pendingPasswordRef = useRef<PendingPasswordRequest | null>(null);
 
   useEffect(() => { activeRef.current = active; }, [active]);
@@ -321,7 +322,8 @@ export default function App() {
   };
 
   const addFiles = async (incoming: File[]) => {
-    if (!incoming.length || busy) return;
+    if (!incoming.length || busy || addingRef.current) return;
+    addingRef.current = true;
     const targetOperation = activeRef.current;
     const selected = targetOperation === 'merge' || targetOperation === 'images-to-pdf' ? incoming : incoming.slice(0, 1);
     setAdding(true);
@@ -377,6 +379,7 @@ export default function App() {
     } catch (caught) {
       if (activeRef.current === targetOperation) setError(friendlyError(caught));
     } finally {
+      addingRef.current = false;
       if (activeRef.current === targetOperation) setAdding(false);
     }
   };
