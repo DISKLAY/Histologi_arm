@@ -14,17 +14,16 @@ async function encryptWithLegacyAlgorithm(
   bits: '40' | '128',
   useAes: 'y' | 'n',
 ): Promise<Uint8Array> {
-  const result = await run([
+  const args = [
     '--allow-weak-crypto',
     '--encrypt',
     '--user-password=legacy-user',
     '--owner-password=legacy-owner',
     '--bits=' + bits,
-    '--use-aes=' + useAes,
-    '--',
-    'input.pdf',
-    'output.pdf',
-  ], { 'input.pdf': source });
+  ];
+  if (bits === '128') args.push('--use-aes=' + useAes);
+  args.push('--', 'input.pdf', 'output.pdf');
+  const result = await run(args, { 'input.pdf': source });
 
   const output = result.files['output.pdf'];
   if (!output) {
