@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { degrees, PDFDocument } from 'pdf-lib';
+import { degrees, PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { check, decrypt, encrypt, inspect, run } from '@arshad-shah/qpdf-wasm';
 
 async function makePdf(): Promise<Uint8Array> {
@@ -97,6 +97,11 @@ describe('QPDF WASM integration', () => {
     document.setTitle('Fidelity fixture');
     document.setAuthor('QPDF test');
     document.setSubject('Rotation and AcroForm preservation');
+    document.catalog.set(PDFName.of('CustomQA'), PDFString.of('custom-value'));
+    await document.attach(new TextEncoder().encode('attachment-content'), 'qa-attachment.txt', {
+      mimeType: 'text/plain',
+      description: 'QPDF attachment preservation fixture',
+    });
 
     const encrypted = await encrypt(await document.save(), {
       userPassword: 'fidelity-password',
@@ -110,6 +115,9 @@ describe('QPDF WASM integration', () => {
     expect(restored.getTitle()).toBe('Fidelity fixture');
     expect(restored.getAuthor()).toBe('QPDF test');
     expect(restored.getSubject()).toBe('Rotation and AcroForm preservation');
+    expect(restored.catalog.lookup(PDFName.of('CustomQA'), PDFString)?.decodeText()).toBe('custom-value');
+    const attachments = await run(['--list-attachments', 'output.pdf'], { 'output.pdf': decrypted.bytes });
+    expect(attachments.stdout).toContain('qa-attachment.txt');
 
     const restoredForm = restored.getForm();
     expect(restoredForm.getTextField('qa_field').getText()).toBe('Keep this value');
