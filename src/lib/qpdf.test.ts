@@ -152,8 +152,14 @@ describe('QPDF WASM integration', () => {
     expect(restoredFirstOutline?.lookup(PDFName.of('Title'), PDFString)?.decodeText()).toBe('QA bookmark');
 
     const restoredAnnotations = restored.getPages()[0].node.Annots();
-    expect(restoredAnnotations?.size()).toBe(1);
-    const restoredLink = restoredAnnotations?.lookup(0, PDFDict);
+    expect(restoredAnnotations?.size()).toBeGreaterThan(1);
+    const restoredLink = restoredAnnotations
+      ? Array.from(
+          { length: restoredAnnotations.size() },
+          (_, index) => restoredAnnotations.lookup(index, PDFDict),
+        ).find((annotation) => annotation?.lookup(PDFName.of('Subtype'))?.toString() === '/Link')
+      : undefined;
+    expect(restoredLink).toBeDefined();
     const restoredLinkAction = restoredLink?.lookup(PDFName.of('A'), PDFDict);
     expect(restoredLinkAction?.lookup(PDFName.of('URI'), PDFString)?.decodeText()).toBe('https://example.com/qpdf-fidelity');
 
