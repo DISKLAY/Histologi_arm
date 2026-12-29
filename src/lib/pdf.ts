@@ -33,6 +33,37 @@ export async function getPdfPageCount(bytes: Uint8Array): Promise<number> {
   return document.getPageCount();
 }
 
+
+export async function tryDecryptPdfWithoutPassword(
+  bytes: Uint8Array,
+): Promise<{ bytes: Uint8Array; pageCount: number } | null> {
+  let document: PDFDocumentProxy;
+  try {
+    document = await loadPdfJsDocument(bytes);
+  } catch (error) {
+    const name = error instanceof Error ? error.name : '';
+    const message = error instanceof Error ? error.message : String(error);
+    if (name === 'PasswordException' || /password required|need a password/i.test(message)) {
+      return null;
+    }
+    throw error;
+  }
+
+  let expectedPages: number;
+  try {
+    expectedPages = document.numPages;
+  } finally {
+    await document.destroy();
+  }
+
+  const decryptedBytes = await decryptPdf(bytes, '');
+  const pageCount = await getPdfPageCount(decryptedBytes);
+  if (pageCount !== expectedPages) {
+    throw new Error('Не удалось снять ограничения PDF без потери страниц. Исходный документ не изменён.');
+  }
+  return { bytes: decryptedBytes, pageCount };
+}
+
 export async function validatePdfPassword(bytes: Uint8Array, password: string): Promise<number> {
   const document = await loadPdfJsDocument(bytes, password);
   try {
@@ -51,12 +82,11 @@ export async function decryptPdf(bytes: Uint8Array, password: string): Promise<U
       '-dSAFER',
       '-sDEVICE=pdfwrite',
       '-dCompatibilityLevel=1.7',
-      '-dPDFSETTINGS=/prepress',
       `-sPDFPassword=${password}`,
     ]);
   } catch (error) {
     if (error instanceof GhostscriptError) {
-      throw new Error('Неверный пароль или PDF повреждён. Проверьте пароль и попробуйте ещё раз.');
+      throw new Error('Ghostscript не смог расшифровать PDF. Проверьте пароль, формат шифрования и целостность файла.', { cause: error });
     }
     throw error;
   }
