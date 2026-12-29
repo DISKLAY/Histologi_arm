@@ -341,6 +341,12 @@ export default function App() {
             if (!isEncryptedPdfError(error)) {
               pages = undefined;
             } else {
+              const { tryDecryptPdfWithoutPassword } = await import('./lib/pdf');
+              const unlocked = await tryDecryptPdfWithoutPassword(bytes);
+              if (unlocked) {
+                processedBytes = unlocked.bytes;
+                pages = unlocked.pageCount;
+              } else {
               const decrypted = await requestPassword(
                 file.name,
                 async (password) => {
@@ -356,6 +362,7 @@ export default function App() {
               if (!decrypted) return;
               processedBytes = decrypted.bytes;
               pages = decrypted.pageCount;
+              }
             }
           }
         }
