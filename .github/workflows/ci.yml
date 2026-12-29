@@ -31,3 +31,5 @@ jobs:
         run: npm run build
       - name: Benchmark QPDF memory baseline
         run: npm run benchmark:qpdf
+      - name: QPDF browser Worker smoke
+        run: npm run test:browser:qpdf

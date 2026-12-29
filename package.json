@@ -14,7 +14,8 @@
     "android:add": "cap add android",
     "android:sync": "npm run build && cap sync android",
     "android:apk": "npm run android:sync && cap build android",
-    "benchmark:qpdf": "node scripts/benchmark-qpdf.mjs"
+    "benchmark:qpdf": "node scripts/benchmark-qpdf.mjs",
+    "test:browser:qpdf": "node scripts/qpdf-browser-smoke.mjs"
   },
   "dependencies": {
     "@arshad-shah/qpdf-wasm": "0.1.0",
