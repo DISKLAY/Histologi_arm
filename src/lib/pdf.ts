@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { assetUrl } from './assets';
-import { assertQpdfInputSize, decryptWithQpdf } from './qpdf';
+import { decryptWithQpdf } from './qpdf';
 export { assertQpdfInputSize, QPDF_MAX_INPUT_BYTES } from './qpdf';
 import { fileBaseName, resultName } from './files';
 import type { ProgressCallback } from './files';
