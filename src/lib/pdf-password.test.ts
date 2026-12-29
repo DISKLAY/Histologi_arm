@@ -24,7 +24,6 @@ import {
   tryDecryptPdfWithoutPassword,
   validatePdfPassword,
 } from './pdf';
-import { QpdfWorkerError } from './qpdf';
 
 describe('расшифровка PDF через QPDF', () => {
   beforeEach(() => {
@@ -49,9 +48,9 @@ describe('расшифровка PDF через QPDF', () => {
   });
 
   it('не скрывает ошибку неподдерживаемого шифрования от QPDF', async () => {
-    decryptWithQpdf.mockRejectedValue(new QpdfWorkerError(
-      'UNSUPPORTED_ENCRYPTION',
-      'unsupported encryption revision',
+    decryptWithQpdf.mockRejectedValue(Object.assign(
+      new Error('unsupported encryption revision'),
+      { code: 'UNSUPPORTED_ENCRYPTION' },
     ));
 
     await expect(decryptPdf(new Uint8Array([1]), 'secret')).rejects.toMatchObject({
