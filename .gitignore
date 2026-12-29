@@ -25,3 +25,7 @@ dist/
 build/
 .cache/
 *.log
+
+# Generated from npm dependencies by scripts/prepare-offline-assets.mjs
+public/offline/
+public/licenses/notices.md
