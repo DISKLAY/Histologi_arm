@@ -1,6 +1,7 @@
 import type {
   QpdfDecryptionResult,
   QpdfErrorCode,
+  QpdfSecurityInspection,
   QpdfWorkerRequest,
   QpdfWorkerResponse,
 } from './qpdf.protocol';
@@ -75,7 +76,11 @@ export function decryptWithQpdf(
           reject(new QpdfWorkerError(response.error.code, response.error.message));
           return;
         }
-        const result = response.result as QpdfDecryptionResult;
+        if (response.action !== 'decrypt') {
+          reject(new QpdfWorkerError('WASM_ERROR', 'QPDF вернул неожиданный тип ответа.'));
+          return;
+        }
+        const result: QpdfDecryptionResult = response.result;
         resolve({ bytes: new Uint8Array(result.bytes), warnings: result.warnings });
       });
     };
@@ -94,6 +99,54 @@ export function decryptWithQpdf(
         bytes: copy.buffer as ArrayBuffer,
         password,
       };
+      worker.postMessage(request, [copy.buffer as ArrayBuffer]);
+    } catch (error) {
+      finish(() => reject(error));
+    }
+  });
+}
+
+export function inspectWithQpdf(bytes: Uint8Array, signal?: AbortSignal): Promise<QpdfSecurityInspection> {
+  if (signal?.aborted) return Promise.reject(signal.reason instanceof Error ? signal.reason : abortError());
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./qpdf.worker.ts', import.meta.url), { type: 'module' });
+    const id = ++requestId;
+    let settled = false;
+    const cleanup = () => {
+      signal?.removeEventListener('abort', onAbort);
+      worker.onmessage = null;
+      worker.onerror = null;
+    };
+    const finish = (callback: () => void) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      worker.terminate();
+      callback();
+    };
+    const onAbort = () => finish(() => reject(signal?.reason instanceof Error ? signal.reason : abortError()));
+    worker.onmessage = (event: MessageEvent<QpdfWorkerResponse>) => {
+      const response = event.data;
+      if (response.id !== id) return;
+      finish(() => {
+        if (!response.ok) {
+          reject(new QpdfWorkerError(response.error.code, response.error.message));
+          return;
+        }
+        if (response.action !== 'inspect') {
+          reject(new QpdfWorkerError('WASM_ERROR', 'QPDF вернул неожиданный тип ответа.'));
+          return;
+        }
+        resolve(response.result);
+      });
+    };
+    worker.onerror = (event: ErrorEvent) => finish(() => {
+      reject(new QpdfWorkerError('WASM_ERROR', event.message || 'Не удалось проверить структуру PDF.'));
+    });
+    signal?.addEventListener('abort', onAbort, { once: true });
+    try {
+      const copy = bytes.slice();
+      const request: QpdfWorkerRequest = { id, action: 'inspect', bytes: copy.buffer as ArrayBuffer };
       worker.postMessage(request, [copy.buffer as ArrayBuffer]);
     } catch (error) {
       finish(() => reject(error));

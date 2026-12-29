@@ -12,6 +12,7 @@ export interface OperationProgress {
   progress: number;
   page?: number;
   totalPages?: number;
+  indeterminate?: boolean;
 }
 
 export type ProgressCallback = (progress: OperationProgress) => void;

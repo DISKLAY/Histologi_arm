@@ -39,13 +39,14 @@ describe('QPDF worker client', () => {
     const worker = MockWorker.instances[0];
 
     expect(worker.request?.action).toBe('decrypt');
-    expect(worker.request?.password).toBe('secret');
+    if (worker.request?.action === 'decrypt') expect(worker.request.password).toBe('secret');
     expect(worker.request?.bytes).toBeInstanceOf(ArrayBuffer);
     expect(input).toEqual(new Uint8Array([1, 2, 3]));
 
     const output = new Uint8Array([4, 5, 6]);
     worker.respond({
       id: worker.request!.id,
+      action: 'decrypt',
       ok: true,
       result: { bytes: output.buffer, warnings: [] },
     });
@@ -75,6 +76,22 @@ describe('QPDF worker client', () => {
       code: 'FILE_TOO_LARGE',
     });
     expect(MockWorker.instances).toHaveLength(0);
+  });
+
+  it('inspects encryption metadata in a worker without decrypting the file', async () => {
+    vi.stubGlobal('Worker', MockWorker);
+    const { inspectWithQpdf } = await import('./qpdf');
+    const promise = inspectWithQpdf(new Uint8Array([1, 2, 3]));
+    const worker = MockWorker.instances[0];
+    expect(worker.request?.action).toBe('inspect');
+    worker.respond({
+      id: worker.request!.id,
+      action: 'inspect',
+      ok: true,
+      result: { encrypted: true, needsPassword: true, pageCount: 2 },
+    });
+    await expect(promise).resolves.toMatchObject({ encrypted: true, needsPassword: true, pageCount: 2 });
+    expect(worker.terminated).toBe(true);
   });
 
 });
