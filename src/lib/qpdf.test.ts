@@ -157,7 +157,7 @@ describe('QPDF WASM integration', () => {
       ? Array.from(
           { length: restoredAnnotations.size() },
           (_, index) => restoredAnnotations.lookup(index, PDFDict),
-        ).find((annotation) => annotation?.lookup(PDFName.of('Subtype'))?.toString() === '/Link')
+        ).find((annotation) => annotation?.get(PDFName.of('Subtype'))?.toString() === '/Link')
       : undefined;
     expect(restoredLink).toBeDefined();
     const restoredLinkAction = restoredLink?.lookup(PDFName.of('A'), PDFDict);
