@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  base: './',
   server: {
     host: '0.0.0.0',
     allowedHosts: true,
@@ -21,7 +22,8 @@ export default defineConfig({
         short_name: 'Полка PDF',
         description: 'Соединение, разделение, сжатие, OCR и конвертация PDF прямо на устройстве.',
         lang: 'ru',
-        start_url: '/',
+        start_url: './',
+        scope: './',
         display: 'standalone',
         background_color: '#f2f5f7',
         theme_color: '#12313b',
