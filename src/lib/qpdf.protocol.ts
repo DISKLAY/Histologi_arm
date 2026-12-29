@@ -1,5 +1,5 @@
 export interface QpdfDecryptionResult { bytes: ArrayBuffer; warnings: string[]; }
-export interface QpdfSecurityInspection { encrypted: boolean; needsPassword: boolean; pageCount: number; }
+export interface QpdfSecurityInspection { encrypted: boolean; needsPassword: boolean; pageCount: number | null; }
 export type QpdfErrorCode =
   | 'WRONG_PASSWORD' | 'UNSUPPORTED_ENCRYPTION' | 'CORRUPT_PDF'
   | 'QPDF_ERROR' | 'WASM_ERROR' | 'FILE_TOO_LARGE';
