@@ -34,8 +34,8 @@ describe('QPDF worker client', () => {
   it('transfers a copy of the input and returns inspection data', async () => {
     vi.stubGlobal('Worker', MockWorker);
     const input = new Uint8Array([1, 2, 3]);
-    const promise = import('./qpdf').then(({ inspectWithQpdf }) => inspectWithQpdf(input, 'secret'));
-    await Promise.resolve();
+    const { inspectWithQpdf } = await import('./qpdf');
+    const promise = inspectWithQpdf(input, 'secret');
     const worker = MockWorker.instances[0];
     expect(worker.request?.action).toBe('inspect');
     expect(worker.request?.password).toBe('secret');
@@ -62,8 +62,8 @@ describe('QPDF worker client', () => {
   it('terminates the worker when the request is aborted', async () => {
     vi.stubGlobal('Worker', MockWorker);
     const controller = new AbortController();
-    const promise = import('./qpdf').then(({ inspectWithQpdf }) => inspectWithQpdf(new Uint8Array([1]), undefined, controller.signal));
-    await Promise.resolve();
+    const { inspectWithQpdf } = await import('./qpdf');
+    const promise = inspectWithQpdf(new Uint8Array([1]), undefined, controller.signal);
     const worker = MockWorker.instances[0];
     controller.abort();
     await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
