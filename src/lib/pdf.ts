@@ -88,6 +88,12 @@ export async function validatePdfPassword(bytes: Uint8Array, password: string): 
 
 export async function decryptPdf(bytes: Uint8Array, password: string): Promise<Uint8Array> {
   const decrypted = await decryptWithQpdf(bytes, password);
+  if (decrypted.warnings.length) {
+    const details = decrypted.warnings.slice(0, 3).join(' | ').slice(0, 500);
+    throw new Error(
+      'QPDF обнаружил предупреждения при расшифровке. Возможно, PDF повреждён или содержит неподдерживаемую структуру. Исходный документ не изменён. ' + details,
+    );
+  }
   let document: PDFDocumentProxy;
   try {
     document = await loadPdfJsDocument(decrypted.bytes);

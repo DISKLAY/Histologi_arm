@@ -49,6 +49,7 @@ describe('QPDF WASM integration', () => {
     expect(opened.pageCount).toBe(1);
 
     const plain = await decrypt(encrypted.bytes, 'пароль-🔐');
+    expect(plain.warnings).toEqual([]);
     expect(plain.bytes.length).toBeGreaterThan(0);
     await expect(check(plain.bytes)).resolves.toBeDefined();
 
@@ -68,6 +69,7 @@ describe('QPDF WASM integration', () => {
     expect(inspection.needsPassword).toBe(false);
 
     const plain = await decrypt(encrypted, 'legacy-user');
+    expect(plain.warnings).toEqual([]);
     expect((await inspect(plain.bytes)).encrypted).toBe(false);
     expect((await inspect(plain.bytes)).pageCount).toBe(1);
   });
@@ -108,6 +110,7 @@ describe('QPDF WASM integration', () => {
       ownerPassword: 'fidelity-owner',
     });
     const decrypted = await decrypt(encrypted.bytes, 'fidelity-password');
+    expect(decrypted.warnings).toEqual([]);
     const restored = await PDFDocument.load(decrypted.bytes);
 
     expect(restored.getPageCount()).toBe(4);
@@ -147,6 +150,7 @@ describe('QPDF WASM integration', () => {
     expect(inspection.needsPassword).toBe(false);
 
     const plain = await decrypt(encrypted.bytes, '');
+    expect(plain.warnings).toEqual([]);
     expect((await inspect(plain.bytes)).encrypted).toBe(false);
   });
 });

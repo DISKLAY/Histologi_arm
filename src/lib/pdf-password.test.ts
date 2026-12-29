@@ -136,4 +136,17 @@ describe('расшифровка и проверка PDF через QPDF', () =>
     });
     expect(document.destroy).toHaveBeenCalledOnce();
   });
+
+  it('does not accept a QPDF output that contains structural warnings', async () => {
+    decryptWithQpdf.mockResolvedValue({
+      bytes: new Uint8Array([4, 5, 6]),
+      warnings: ['WARNING: damaged cross-reference table'],
+    });
+
+    await expect(decryptPdf(new Uint8Array([1, 2, 3]), 'secret')).rejects.toThrow(
+      'QPDF обнаружил предупреждения',
+    );
+    expect(getDocument).not.toHaveBeenCalled();
+  });
+
 });
