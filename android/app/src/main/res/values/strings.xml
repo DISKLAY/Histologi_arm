@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Полка PDF</string>
+    <string name="title_activity_main">Полка PDF</string>
+    <string name="package_name">com.disklay.polkapdf</string>
+    <string name="custom_url_scheme">com.disklay.polkapdf</string>
+</resources>

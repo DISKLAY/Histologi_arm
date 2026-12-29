@@ -1,0 +1,43 @@
+{
+  "name": "polka-pdf-offline",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "assets": "node scripts/prepare-offline-assets.mjs",
+    "predev": "npm run assets",
+    "dev": "vite --host 0.0.0.0",
+    "prebuild": "npm run assets",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "vitest run",
+    "android:add": "cap add android",
+    "android:sync": "npm run build && cap sync android",
+    "android:apk": "npm run android:sync && cap build android"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.7.2",
+    "@fontsource/noto-sans": "5.3.1",
+    "@okathira/ghostpdl-wasm": "1.1.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/rus": "1.0.0",
+    "jszip": "3.10.2",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "4.10.38",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "tesseract.js": "5.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/cli": "8.7.2",
+    "@types/node": "22.19.1",
+    "@types/react": "18.3.33",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2"
+  }
+}
