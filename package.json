@@ -13,9 +13,13 @@
     "test": "vitest run",
     "android:add": "cap add android",
     "android:sync": "npm run build && cap sync android",
-    "android:apk": "npm run android:sync && cap build android"
+    "android:apk": "npm run android:sync && cap build android",
+    "benchmark:qpdf": "node scripts/benchmark-qpdf.mjs",
+    "test:browser:qpdf": "node scripts/qpdf-browser-smoke.mjs",
+    "check:qpdf-precache": "node scripts/check-qpdf-precache.mjs"
   },
   "dependencies": {
+    "@arshad-shah/qpdf-wasm": "0.1.0",
     "@capacitor/core": "8.7.2",
     "@fontsource/pt-sans": "6.0.0",
     "@fontsource/pt-serif": "6.0.0",

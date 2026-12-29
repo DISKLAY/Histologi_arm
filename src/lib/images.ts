@@ -29,7 +29,13 @@ interface DecodedImage {
 }
 
 async function decodeImage(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
-  if (typeof createImageBitmap === 'function') return createImageBitmap(file);
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(file);
+    } catch {
+      // Some browsers can decode the same image through an HTMLImageElement.
+    }
+  }
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -46,7 +52,9 @@ export async function imageFileToCanvas(
   file: Blob,
   maxDimension = 3000,
 ): Promise<DecodedImage> {
-  const image = await decodeImage(file);
+  const image = await decodeImage(file).catch(() => {
+    throw new Error('Не удалось открыть изображение. Проверьте формат файла.');
+  });
   const sourceWidth = image.width;
   const sourceHeight = image.height;
   if (!sourceWidth || !sourceHeight) throw new Error('Не удалось определить размеры изображения.');
@@ -99,7 +107,11 @@ export async function imagesToPdf(
         page: index + 1,
         totalPages: inputs.length,
       });
-      const decoded = await imageFileToCanvas(input.file);
+      const imageBuffer = new ArrayBuffer(input.bytes.byteLength);
+      new Uint8Array(imageBuffer).set(input.bytes);
+      const decoded = await imageFileToCanvas(
+        new Blob([imageBuffer], { type: input.file.type }),
+      );
       const pageWidth = (decoded.sourceWidth * 72) / dpi;
       const pageHeight = (decoded.sourceHeight * 72) / dpi;
       const page = output.addPage([pageWidth, pageHeight]);

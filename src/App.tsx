@@ -32,6 +32,19 @@ interface SelectedFile {
   file: File;
   bytes: Uint8Array;
   pageCount?: number;
+  signatureFieldCount: number;
+}
+
+interface DecryptedPdf {
+  bytes: Uint8Array;
+  pageCount: number;
+  signatureFieldCount: number;
+}
+
+interface PendingPasswordRequest {
+  fileName: string;
+  validate: (password: string) => Promise<DecryptedPdf>;
+  resolve: (result: DecryptedPdf | null) => void;
 }
 
 const operations: OperationConfig[] = [
@@ -87,13 +100,34 @@ function makeId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+function isEncryptedPdfError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /encrypted|password/i.test(message);
+}
+
 function friendlyError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
+  const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+  if (code === 'WRONG_PASSWORD') return 'Неверный пароль. Проверьте его и попробуйте ещё раз.';
+  if (code === 'UNSUPPORTED_ENCRYPTION') return 'Этот тип шифрования PDF пока не поддерживается.';
+  if (code === 'CORRUPT_PDF') return 'Не удалось прочитать PDF. Файл повреждён или имеет некорректную структуру.';
+  if (code === 'WASM_ERROR') return 'Не удалось загрузить локальный модуль обработки PDF. Перезагрузите приложение и попробуйте ещё раз.';
+  if (code === 'FILE_TOO_LARGE') return 'Зашифрованный PDF превышает лимит 10 МБ для безопасной расшифровки на устройстве.';
   if (/[А-Яа-яЁё]/.test(message)) return message;
-  if (/encrypt|password/i.test(message)) return 'PDF защищён паролем. Снимите защиту и попробуйте снова.';
+  if (/unsupported.*(encryption|security)|security handler.*unsupported/i.test(message)) return 'Этот тип шифрования PDF пока не поддерживается.';
+  if (/encrypt|password/i.test(message)) return 'Неверный пароль или PDF повреждён. Проверьте пароль и попробуйте ещё раз.';
   if (/invalid pdf|corrupt|unexpected end/i.test(message)) return 'Не удалось прочитать PDF. Проверьте, что файл не повреждён.';
   if (/network|fetch|failed to load/i.test(message)) return 'Не удалось загрузить локальный ресурс. Проверьте офлайн-кэш и перезагрузите страницу.';
   return 'Не удалось выполнить операцию. Проверьте файл и попробуйте ещё раз.';
+}
+
+function filesFromDataTransfer(dataTransfer: DataTransfer): File[] {
+  const files = Array.from(dataTransfer.files ?? []);
+  if (files.length) return files;
+  return Array.from(dataTransfer.items ?? [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null);
 }
 
 function FileDrop({
@@ -113,13 +147,22 @@ function FileDrop({
   const inputRef = useRef<HTMLInputElement>(null);
   const drop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
+    event.stopPropagation();
+    const files = !disabled && event.dataTransfer ? filesFromDataTransfer(event.dataTransfer) : [];
     setDragging(false);
-    if (!disabled) onFiles(Array.from(event.dataTransfer.files));
+    if (files.length) onFiles(files);
+  };
+  const dragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (disabled) return;
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    setDragging(true);
   };
   return (
     <div
       className={`file-drop${dragging ? ' is-dragging' : ''}`}
-      onDragOver={(event) => { event.preventDefault(); if (!disabled) setDragging(true); }}
+      onDragEnter={dragOver}
+      onDragOver={dragOver}
       onDragLeave={() => setDragging(false)}
       onDrop={drop}
     >
@@ -217,7 +260,15 @@ export default function App() {
   const [imagesDpi, setImagesDpi] = useState(150);
   const [imagesOcr, setImagesOcr] = useState(false);
   const [modal, setModal] = useState<'licenses' | 'install' | null>(null);
+  const [passwordRequest, setPasswordRequest] = useState<{ fileName: string } | null>(null);
+  const [passwordValue, setPasswordValue] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordChecking, setPasswordChecking] = useState(false);
+  const [signatureWarning, setSignatureWarning] = useState<string[] | null>(null);
+  const signatureWarningConfirmedRef = useRef(false);
   const activeRef = useRef(active);
+  const addingRef = useRef(false);
+  const pendingPasswordRef = useRef<PendingPasswordRequest | null>(null);
 
   useEffect(() => { activeRef.current = active; }, [active]);
 
@@ -235,6 +286,8 @@ export default function App() {
     setResult(null);
     setError(null);
     setProgress({ phase: '', progress: 0 });
+    signatureWarningConfirmedRef.current = false;
+    setSignatureWarning(null);
     if (window.matchMedia('(max-width: 740px)').matches) {
       window.requestAnimationFrame(() => {
         document.querySelector('.operation-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -242,39 +295,149 @@ export default function App() {
     }
   };
 
+  const requestPassword = (
+    fileName: string,
+    validate: (password: string) => Promise<DecryptedPdf>,
+  ): Promise<DecryptedPdf | null> => new Promise<DecryptedPdf | null>((resolve) => {
+    pendingPasswordRef.current = { fileName, validate, resolve };
+    setPasswordRequest({ fileName });
+    setPasswordValue('');
+    setPasswordError(null);
+    setPasswordChecking(false);
+  });
+
+  const finishPasswordRequest = (result: DecryptedPdf | null) => {
+    const pending = pendingPasswordRef.current;
+    if (!pending) return;
+    pendingPasswordRef.current = null;
+    setPasswordRequest(null);
+    setPasswordValue('');
+    setPasswordError(null);
+    setPasswordChecking(false);
+    pending.resolve(result);
+  };
+
+  const cancelPassword = () => finishPasswordRequest(null);
+
+  const submitPassword = async () => {
+    const pending = pendingPasswordRef.current;
+    if (!pending || passwordChecking) return;
+    setPasswordChecking(true);
+    setPasswordError(null);
+    try {
+      const decrypted = await pending.validate(passwordValue);
+      if (pendingPasswordRef.current === pending) finishPasswordRequest(decrypted);
+    } catch (error) {
+      if (pendingPasswordRef.current === pending) setPasswordError(friendlyError(error));
+    } finally {
+      if (pendingPasswordRef.current === pending) setPasswordChecking(false);
+    }
+  };
+
   const addFiles = async (incoming: File[]) => {
-    if (!incoming.length || busy) return;
+    if (!incoming.length || busy || addingRef.current || signatureWarning) return;
+    addingRef.current = true;
     const targetOperation = activeRef.current;
-    const selected = targetOperation === 'merge' || targetOperation === 'images-to-pdf' ? incoming : incoming.slice(0, 1);
+    const canAppend = targetOperation === 'merge' || targetOperation === 'images-to-pdf';
+    const selected = canAppend ? incoming : incoming.slice(0, 1);
     setAdding(true);
     setError(null);
     setResult(null);
+    const additions: SelectedFile[] = [];
     try {
-      const additions = await Promise.all(selected.map(async (file): Promise<SelectedFile> => {
-        const bytes = await fileToBytes(file);
-        let pages: number | undefined;
-        if (isPdf(file)) {
-          try {
-            const { getPdfPageCount } = await import('./lib/pdf');
-            pages = await getPdfPageCount(bytes);
-          } catch { pages = undefined; }
+      for (const file of selected) {
+        try {
+          const bytes = await fileToBytes(file);
+          let processedBytes = bytes;
+          let pages: number | undefined;
+          let signatureFieldCount = 0;
+          if (isPdf(file)) {
+            const {
+              decryptPdf,
+              getPdfPageCount,
+              inspectPdfDocument,
+              tryDecryptPdfWithoutPassword,
+              assertQpdfInputSize,
+            } = await import('./lib/pdf');
+            try {
+              pages = await getPdfPageCount(bytes);
+              const inspection = await inspectPdfDocument(bytes);
+              signatureFieldCount = inspection.signatureFieldCount;
+            } catch (error) {
+              if (!isEncryptedPdfError(error)) {
+                try {
+                  const inspection = await inspectPdfDocument(bytes);
+                  pages = inspection.pageCount;
+                  signatureFieldCount = inspection.signatureFieldCount;
+                } catch (pdfError) {
+                  throw new Error(
+                    'Не удалось прочитать PDF. Проверьте, что файл не повреждён и использует поддерживаемое шифрование.',
+                    { cause: pdfError },
+                  );
+                }
+              } else {
+                const unlocked = await tryDecryptPdfWithoutPassword(bytes);
+                if (unlocked) {
+                  processedBytes = unlocked.bytes;
+                  pages = unlocked.pageCount;
+                  signatureFieldCount = unlocked.signatureFieldCount;
+                } else {
+                  assertQpdfInputSize(bytes);
+                  const decrypted = await requestPassword(
+                    file.name,
+                    async (password) => {
+                      const inspection = await inspectPdfDocument(bytes, password);
+                      const decryptedBytes = await decryptPdf(bytes, password);
+                      const pageCount = await getPdfPageCount(decryptedBytes);
+                      if (pageCount !== inspection.pageCount) {
+                        throw new Error('Не удалось расшифровать PDF без потери страниц. Проверьте пароль или файл.');
+                      }
+                      return {
+                        bytes: decryptedBytes,
+                        pageCount,
+                        signatureFieldCount: inspection.signatureFieldCount,
+                      };
+                    },
+                  );
+                  if (!decrypted) continue;
+                  processedBytes = decrypted.bytes;
+                  pages = decrypted.pageCount;
+                  signatureFieldCount = decrypted.signatureFieldCount;
+                }
+              }
+            }
+          }
+          additions.push({
+            id: makeId(),
+            file,
+            bytes: processedBytes,
+            pageCount: pages,
+            signatureFieldCount,
+          });
+        } catch (caught) {
+          // A bad file should not discard other valid files from the same batch.
+          if (activeRef.current === targetOperation) setError(friendlyError(caught));
         }
-        return { id: makeId(), file, bytes, pageCount: pages };
-      }));
+        if (activeRef.current !== targetOperation) return;
+      }
       if (activeRef.current !== targetOperation) return;
       setFiles((current) => {
-        const canAppend = targetOperation === 'merge' || targetOperation === 'images-to-pdf';
+        if (!additions.length) return current;
         return canAppend ? [...current, ...additions] : additions;
       });
     } catch (caught) {
       if (activeRef.current === targetOperation) setError(friendlyError(caught));
     } finally {
+      addingRef.current = false;
       if (activeRef.current === targetOperation) setAdding(false);
     }
   };
 
   const removeFile = (id: string) => {
+    if (signatureWarning) return;
     setFiles((current) => current.filter((file) => file.id !== id));
+    signatureWarningConfirmedRef.current = false;
+    setSignatureWarning(null);
     setResult(null);
     setError(null);
   };
@@ -301,7 +464,17 @@ export default function App() {
   };
 
   const runOperation = async () => {
-    if (!canRun()) return;
+    if (!canRun()) {
+      signatureWarningConfirmedRef.current = false;
+      return;
+    }
+    const signedFiles = files.filter((file) => file.signatureFieldCount > 0);
+    if (signedFiles.length && !signatureWarningConfirmedRef.current) {
+      setSignatureWarning(signedFiles.map((file) => file.file.name));
+      return;
+    }
+    signatureWarningConfirmedRef.current = false;
+    setSignatureWarning(null);
     setBusy(true);
     setError(null);
     setResult(null);
@@ -532,6 +705,68 @@ export default function App() {
         </div>
       </footer>
 
+      {signatureWarning && (
+        <Modal
+          title="Обнаружены поля цифровой подписи"
+          onClose={() => {
+            signatureWarningConfirmedRef.current = false;
+            setSignatureWarning(null);
+          }}
+        >
+          <p>В выбранных PDF есть поля цифровой подписи. Они могут быть пустыми или содержать подпись.</p>
+          <p>Обработка изменит документ. Даже если видимое изображение подписи сохранится, её криптографическая действительность после изменения PDF не сохранится.</p>
+          <ul className="signature-warning-files">
+            {signatureWarning.map((name, index) => <li key={name + index}>{name}</li>)}
+          </ul>
+          <p className="modal-note">Если важно сохранить действительность подписей, отмените операцию и оставьте исходные файлы без изменений.</p>
+          <div className="password-actions">
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                signatureWarningConfirmedRef.current = false;
+                setSignatureWarning(null);
+              }}
+            >Отмена</button>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => {
+                signatureWarningConfirmedRef.current = true;
+                setSignatureWarning(null);
+                void runOperation();
+              }}
+            >Продолжить</button>
+          </div>
+        </Modal>
+      )}
+
+      {passwordRequest && (
+        <Modal title="Введите пароль PDF" onClose={() => { if (!passwordChecking) cancelPassword(); }}>
+          <form onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
+            <p>Для файла <strong className="password-file-name">{passwordRequest.fileName}</strong> нужен пароль.</p>
+            <label className="field password-field">
+              <span>Пароль</span>
+              <input
+                type="password"
+                value={passwordValue}
+                onChange={(event) => { setPasswordValue(event.target.value); setPasswordError(null); }}
+                disabled={passwordChecking}
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+            </label>
+            {passwordError && <div className="alert alert-error" role="alert">{passwordError}</div>}
+            <p className="modal-note">Пароль обрабатывается только на вашем устройстве и не сохраняется. Исходный файл не изменяется, результат будет без пароля.</p>
+            <div className="password-actions">
+              <button type="button" className="text-button" onClick={cancelPassword} disabled={passwordChecking}>Отмена</button>
+              <button type="submit" className="primary-button" disabled={passwordChecking}>{passwordChecking ? 'Открываем…' : 'Открыть PDF'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {modal === 'install' && (
         <Modal title="Установить Полка PDF" onClose={() => setModal(null)}>
           <div className="install-instructions">
@@ -542,7 +777,7 @@ export default function App() {
           <p className="modal-note">Если нативная кнопка установки недоступна, используйте эти шаги. После установки приложение откроется без адресной строки браузера, а офлайн-режим будет доступен после первой загрузки.</p>
         </Modal>
       )}
-      {modal === 'licenses' && <Modal title="Лицензии и исходные материалы" onClose={() => setModal(null)}><div className="license-list"><div><strong>Ghostscript / GhostPDL</strong><p>AGPL-3.0-or-later. Версия WASM: 1.1.0; исходный GhostPDL: коммит <code>2d6e764c1f4a73520ed6de6dd3fa78ad30cd6a63</code>.</p><a href={licenseUrl('ghostpdl-LICENSE.txt')} target="_blank" rel="noreferrer">Текст лицензии</a><a href={licenseUrl('ghostpdl-source.md')} target="_blank" rel="noreferrer">Исходный код и сборка</a></div><div><strong>Tesseract.js и языковые модели</strong><p>Apache-2.0 и MIT. Worker, WASM-ядро и модели rus+eng хранятся локально.</p><a href={licenseUrl('tesseract.js-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия Tesseract.js</a></div><div><strong>PDF.js и pdf-lib</strong><p>Apache-2.0 и MIT соответственно. Полные уведомления доступны в разделе исходных материалов.</p><a href={licenseUrl('pdfjs-dist-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия PDF.js</a><a href={licenseUrl('pdf-lib-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия pdf-lib</a></div></div><p className="modal-note">Исходники GhostPDL и сборочные материалы зафиксированы по точному коммиту в <a href={licenseUrl('notices.md')} target="_blank" rel="noreferrer">полных уведомлениях</a>.</p></Modal>}
+      {modal === 'licenses' && <Modal title="Лицензии и исходные материалы" onClose={() => setModal(null)}><div className="license-list"><div><strong>Ghostscript / GhostPDL</strong><p>AGPL-3.0-or-later. Версия WASM: 1.1.0; исходный GhostPDL: коммит <code>2d6e764c1f4a73520ed6de6dd3fa78ad30cd6a63</code>.</p><a href={licenseUrl('ghostpdl-LICENSE.txt')} target="_blank" rel="noreferrer">Текст лицензии</a><a href={licenseUrl('ghostpdl-source.md')} target="_blank" rel="noreferrer">Исходный код и сборка</a></div><div><strong>Tesseract.js и языковые модели</strong><p>Apache-2.0 и MIT. Worker, WASM-ядро и модели rus+eng хранятся локально.</p><a href={licenseUrl('tesseract.js-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия Tesseract.js</a></div><div><strong>QPDF WASM</strong><p>QPDF 12.2.0 и обёртка для локальной расшифровки PDF. Лицензии MIT и Apache-2.0; дополнительные уведомления о zlib и libjpeg-turbo.</p><a href={licenseUrl('qpdf-wasm-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия обёртки QPDF WASM</a><a href={licenseUrl('qpdf-third-party-notices.txt')} target="_blank" rel="noreferrer">Сторонние лицензии QPDF</a></div><div><strong>PDF.js и pdf-lib</strong><p>Apache-2.0 и MIT соответственно. Полные уведомления доступны в разделе исходных материалов.</p><a href={licenseUrl('pdfjs-dist-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия PDF.js</a><a href={licenseUrl('pdf-lib-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия pdf-lib</a></div></div><p className="modal-note">Исходники GhostPDL и сборочные материалы зафиксированы по точному коммиту в <a href={licenseUrl('notices.md')} target="_blank" rel="noreferrer">полных уведомлениях</a>.</p></Modal>}
     </div>
   );
 }

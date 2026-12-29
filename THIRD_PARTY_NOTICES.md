@@ -23,6 +23,15 @@
 - Лицензии: `public/licenses/tesseract.js-LICENSE.txt`, `public/licenses/tesseract.js-core-LICENSE.txt`, `public/licenses/tesseract-data-LICENSE.txt`.
 - Исходные репозитории: https://github.com/naptha/tesseract.js и https://github.com/naptha/tessdata.
 
+## QPDF WASM
+
+- npm-пакет: `@arshad-shah/qpdf-wasm@0.1.0`.
+- Обёртка: MIT; QPDF 12.2.0: Apache-2.0; в сборку также входят zlib и libjpeg-turbo.
+- QPDF WASM используется локально в браузере для расшифровки и проверки структуры PDF; серверная передача файлов не требуется.
+- Полная лицензия обёртки: `public/licenses/qpdf-wasm-LICENSE.txt`.
+- Полные сторонние уведомления QPDF, zlib и libjpeg-turbo: `public/licenses/qpdf-third-party-notices.txt`.
+- Исходный репозиторий: https://github.com/arshad-shah/qpdf-wasm.
+
 ## PDF.js и pdf-lib
 
 - PDF.js: Apache License 2.0; лицензия в `public/licenses/pdfjs-dist-LICENSE.txt`.

@@ -1,6 +1,8 @@
 import { PDFDocument } from 'pdf-lib';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { assetUrl } from './assets';
+import { decryptWithQpdf } from './qpdf';
+export { assertQpdfInputSize, QPDF_MAX_INPUT_BYTES } from './qpdf';
 import { fileBaseName, resultName } from './files';
 import type { ProgressCallback } from './files';
 
@@ -14,10 +16,11 @@ async function getPdfJs(): Promise<typeof import('pdfjs-dist')> {
   return pdfJsModule;
 }
 
-export async function loadPdfJsDocument(bytes: Uint8Array): Promise<PDFDocumentProxy> {
+export async function loadPdfJsDocument(bytes: Uint8Array, password?: string): Promise<PDFDocumentProxy> {
   const pdfJs = await getPdfJs();
   const task = pdfJs.getDocument({
     data: bytes.slice(),
+    ...(password !== undefined ? { password } : {}),
     isEvalSupported: false,
     standardFontDataUrl: assetUrl('pdfjs/standard_fonts/'),
     cMapUrl: assetUrl('pdfjs/cmaps/'),
@@ -29,6 +32,85 @@ export async function loadPdfJsDocument(bytes: Uint8Array): Promise<PDFDocumentP
 export async function getPdfPageCount(bytes: Uint8Array): Promise<number> {
   const document = await PDFDocument.load(bytes);
   return document.getPageCount();
+}
+
+export interface PdfInspection {
+  pageCount: number;
+  signatureFieldCount: number;
+}
+
+export async function inspectPdfDocument(
+  bytes: Uint8Array,
+  password?: string,
+): Promise<PdfInspection> {
+  const document = await loadPdfJsDocument(bytes, password);
+  try {
+    const fields = await document.getFieldObjects();
+    const signatureFieldCount = fields
+      ? Object.values(fields).flat().filter((field) => (field as { type?: string }).type === 'signature').length
+      : 0;
+    return { pageCount: document.numPages, signatureFieldCount };
+  } finally {
+    await document.destroy();
+  }
+}
+
+export async function tryDecryptPdfWithoutPassword(
+  bytes: Uint8Array,
+): Promise<{ bytes: Uint8Array; pageCount: number; signatureFieldCount: number } | null> {
+  let inspection: PdfInspection;
+  try {
+    inspection = await inspectPdfDocument(bytes);
+  } catch (error) {
+    const name = error instanceof Error ? error.name : '';
+    const message = error instanceof Error ? error.message : String(error);
+    if (name === 'PasswordException' || /password required|need a password/i.test(message)) {
+      return null;
+    }
+    throw error;
+  }
+
+  const decryptedBytes = await decryptPdf(bytes, '');
+  const pageCount = await getPdfPageCount(decryptedBytes);
+  if (pageCount !== inspection.pageCount) {
+    throw new Error('Не удалось снять ограничения PDF без потери страниц. Исходный документ не изменён.');
+  }
+  return {
+    bytes: decryptedBytes,
+    pageCount,
+    signatureFieldCount: inspection.signatureFieldCount,
+  };
+}
+
+export async function validatePdfPassword(bytes: Uint8Array, password: string): Promise<number> {
+  return (await inspectPdfDocument(bytes, password)).pageCount;
+}
+
+export async function decryptPdf(bytes: Uint8Array, password: string): Promise<Uint8Array> {
+  const decrypted = await decryptWithQpdf(bytes, password);
+  if (decrypted.warnings.length) {
+    const details = decrypted.warnings.slice(0, 3).join(' | ').slice(0, 500);
+    throw new Error(
+      'QPDF обнаружил предупреждения при расшифровке. Возможно, PDF повреждён или содержит неподдерживаемую структуру. Исходный документ не изменён. ' + details,
+    );
+  }
+  let document: PDFDocumentProxy;
+  try {
+    document = await loadPdfJsDocument(decrypted.bytes);
+  } catch (error) {
+    throw new Error(
+      'QPDF создал результат, который PDF.js не смог открыть. Исходный документ не изменён.',
+      { cause: error },
+    );
+  }
+  try {
+    if (document.numPages < 1) {
+      throw new Error('Расшифрованный PDF не содержит страниц.');
+    }
+  } finally {
+    await document.destroy();
+  }
+  return decrypted.bytes;
 }
 
 export async function mergePdfs(
