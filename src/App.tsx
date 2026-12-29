@@ -112,6 +112,15 @@ function friendlyError(error: unknown): string {
   return 'Не удалось выполнить операцию. Проверьте файл и попробуйте ещё раз.';
 }
 
+function filesFromDataTransfer(dataTransfer: DataTransfer): File[] {
+  const files = Array.from(dataTransfer.files ?? []);
+  if (files.length) return files;
+  return Array.from(dataTransfer.items ?? [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null);
+}
+
 function FileDrop({
   multiple,
   accept,
@@ -129,13 +138,22 @@ function FileDrop({
   const inputRef = useRef<HTMLInputElement>(null);
   const drop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
+    event.stopPropagation();
+    const files = !disabled && event.dataTransfer ? filesFromDataTransfer(event.dataTransfer) : [];
     setDragging(false);
-    if (!disabled) onFiles(Array.from(event.dataTransfer.files));
+    if (files.length) onFiles(files);
+  };
+  const dragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (disabled) return;
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    setDragging(true);
   };
   return (
     <div
       className={`file-drop${dragging ? ' is-dragging' : ''}`}
-      onDragOver={(event) => { event.preventDefault(); if (!disabled) setDragging(true); }}
+      onDragEnter={dragOver}
+      onDragOver={dragOver}
       onDragLeave={() => setDragging(false)}
       onDrop={drop}
     >
