@@ -17,6 +17,8 @@ const copies = [
 
 const licenseCopies = [
   ['node_modules/@okathira/ghostpdl-wasm/LICENSE', 'ghostpdl-LICENSE.txt'],
+  ['node_modules/@arshad-shah/qpdf-wasm/LICENSE', 'qpdf-wasm-LICENSE.txt'],
+  ['node_modules/@arshad-shah/qpdf-wasm/THIRD_PARTY_LICENSES', 'qpdf-third-party-notices.txt'],
   ['node_modules/tesseract.js/LICENSE.md', 'tesseract.js-LICENSE.txt'],
   ['node_modules/tesseract.js-core/LICENSE', 'tesseract.js-core-LICENSE.txt'],
   ['node_modules/pdfjs-dist/LICENSE', 'pdfjs-dist-LICENSE.txt'],
@@ -53,6 +55,7 @@ await Promise.all(licenseCopies.map(([source, destination]) => copy(source, dest
 const packageVersions = {};
 for (const name of [
   '@okathira/ghostpdl-wasm',
+  '@arshad-shah/qpdf-wasm',
   '@tesseract.js-data/eng',
   '@tesseract.js-data/rus',
   'pdf-lib',

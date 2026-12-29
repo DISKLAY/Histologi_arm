@@ -16,6 +16,7 @@
     "android:apk": "npm run android:sync && cap build android"
   },
   "dependencies": {
+    "@arshad-shah/qpdf-wasm": "0.1.0",
     "@capacitor/core": "8.7.2",
     "@fontsource/pt-sans": "6.0.0",
     "@fontsource/pt-serif": "6.0.0",
