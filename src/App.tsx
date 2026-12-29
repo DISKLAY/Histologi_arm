@@ -269,6 +269,7 @@ export default function App() {
   const activeRef = useRef(active);
   const addingRef = useRef(false);
   const pendingPasswordRef = useRef<PendingPasswordRequest | null>(null);
+  const compressionAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => { activeRef.current = active; }, [active]);
 
@@ -358,7 +359,18 @@ export default function App() {
               inspectPdfDocument,
               tryDecryptPdfWithoutPassword,
               assertQpdfInputSize,
+              inspectPdfSecurity,
+              QPDF_MAX_INPUT_BYTES,
             } = await import('./lib/pdf');
+            if (bytes.byteLength > QPDF_MAX_INPUT_BYTES) {
+              let security: { encrypted: boolean } | undefined;
+              try {
+                security = await inspectPdfSecurity(bytes);
+              } catch {
+                // Fall back to PDF.js below so malformed or unsupported PDFs retain their usual errors.
+              }
+              if (security?.encrypted) assertQpdfInputSize(bytes);
+            }
             try {
               pages = await getPdfPageCount(bytes);
               const inspection = await inspectPdfDocument(bytes);
@@ -376,6 +388,8 @@ export default function App() {
                   );
                 }
               } else {
+                // Catch encrypted files even if the QPDF preflight could not inspect their structure.
+                assertQpdfInputSize(bytes);
                 const unlocked = await tryDecryptPdfWithoutPassword(bytes);
                 if (unlocked) {
                   processedBytes = unlocked.bytes;
@@ -501,7 +515,9 @@ export default function App() {
         }
       } else if (active === 'compress') {
         const { compressPdf } = await import('./lib/compress');
-        const bytes = await compressPdf(files[0].bytes, preset, onProgress);
+        const controller = new AbortController();
+        compressionAbortRef.current = controller;
+        const bytes = await compressPdf(files[0].bytes, preset, onProgress, controller.signal);
         const saved = files[0].file.size - bytes.length;
         setResult({
           name: resultName(files[0].file.name, 'compressed'),
@@ -549,12 +565,20 @@ export default function App() {
       }
       onProgress({ phase: 'Готово', progress: 1 });
     } catch (caught) {
-      console.error(caught);
-      setError(friendlyError(caught));
+      if (caught instanceof Error && caught.name === 'AbortError') {
+        setError(null);
+        setProgress({ phase: 'Сжатие отменено', progress: 0 });
+      } else {
+        console.error(caught);
+        setError(friendlyError(caught));
+      }
     } finally {
+      compressionAbortRef.current = null;
       setBusy(false);
     }
   };
+
+  const cancelCompression = () => compressionAbortRef.current?.abort();
 
   const actionLabel = active === 'merge' ? 'Объединить PDF'
     : active === 'split' ? 'Разделить PDF'
@@ -677,7 +701,7 @@ export default function App() {
 
             {error && <div className="alert alert-error" role="alert"><Icon name="info" size={19} /><span>{error}</span><button type="button" className="icon-button" aria-label="Скрыть ошибку" onClick={() => setError(null)}><Icon name="close" size={16} /></button></div>}
 
-            {busy && <div className="progress-block" role="status"><div className="progress-heading"><span className="spinner" /><strong>{progress.phase || 'Работаем…'}</strong><span>{Math.round(progress.progress * 100)}%</span></div><div className="progress-track"><span style={{ width: `${Math.max(4, Math.min(100, progress.progress * 100))}%` }} /></div>{progress.totalPages && <small>Страница {progress.page} из {progress.totalPages}</small>}</div>}
+            {busy && <div className="progress-block" role="status"><div className="progress-heading"><span className="spinner" /><strong>{progress.phase || 'Работаем…'}</strong>{progress.indeterminate ? <span className="progress-live">Выполняется</span> : <span>{Math.round(progress.progress * 100)}%</span>}{active === 'compress' && <button type="button" className="text-button" onClick={cancelCompression}>Отменить</button>}</div><div className={`progress-track${progress.indeterminate ? ' is-indeterminate' : ''}`}><span style={progress.indeterminate ? undefined : { width: `${Math.max(4, Math.min(100, progress.progress * 100))}%` }} /></div>{progress.totalPages && <small>Страница {progress.page} из {progress.totalPages}</small>}</div>}
 
             {result && !busy && (
               <div className="result-card">

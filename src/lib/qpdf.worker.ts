@@ -1,4 +1,4 @@
-import { configure, decrypt } from '@arshad-shah/qpdf-wasm';
+import { configure, decrypt, inspect } from '@arshad-shah/qpdf-wasm';
 import wasmUrl from '@arshad-shah/qpdf-wasm/qpdf.wasm?url';
 import type {
   QpdfErrorCode,
@@ -46,11 +46,17 @@ function errorMessage(error: unknown): string {
 scope.addEventListener('message', (event) => {
   const request = event.data;
   void (async () => {
+    if (request.action === 'inspect') {
+      const inspection = await inspect(new Uint8Array(request.bytes));
+      scope.postMessage({ id: request.id, action: 'inspect', ok: true, result: inspection });
+      return;
+    }
     const decrypted = await decrypt(new Uint8Array(request.bytes), request.password);
     const output = decrypted.bytes.slice();
     const outputBuffer = output.buffer as ArrayBuffer;
     scope.postMessage({
       id: request.id,
+      action: 'decrypt',
       ok: true,
       result: {
         bytes: outputBuffer,
