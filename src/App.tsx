@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, ReactNode } from 'react';
 import { Icon } from './components/Icon';
+import type { IconName } from './components/Icon';
 import { InstallAppButton } from './components/InstallAppButton';
 import type { CompressionPreset } from './lib/compress';
 import {
@@ -21,7 +22,7 @@ type OcrOutput = 'searchable' | 'text';
 
 interface OperationConfig {
   id: OperationId;
-  label: string;
+  icon: IconName;
   title: string;
   description: string;
 }
@@ -36,39 +37,39 @@ interface SelectedFile {
 const operations: OperationConfig[] = [
   {
     id: 'merge',
-    label: 'Объединить',
+    icon: 'merge',
     title: 'Объединить PDF',
-    description: 'Объедините несколько PDF в один файл.',
+    description: 'Соберите несколько PDF в один файл.',
   },
   {
     id: 'split',
-    label: 'Разделить',
+    icon: 'split',
     title: 'Разделить PDF',
-    description: 'Разделите PDF по страницам или диапазонам.',
+    description: 'Разделите документ по страницам или диапазонам.',
   },
   {
     id: 'compress',
-    label: 'Сжать',
+    icon: 'compress',
     title: 'Сжать PDF',
-    description: 'Уменьшите размер PDF на вашем устройстве.',
+    description: 'Уменьшите размер для отправки.',
   },
   {
     id: 'ocr',
-    label: 'OCR и поиск',
-    title: 'Сделать PDF доступным для поиска',
-    description: 'Добавьте текстовый слой для поиска по PDF.',
+    icon: 'ocr',
+    title: 'OCR и поиск',
+    description: 'Распознайте текст и добавьте поиск по PDF.',
   },
   {
     id: 'pdf-to-images',
-    label: 'PDF → изображения',
-    title: 'Сохранить страницы как изображения',
-    description: 'Сохраните страницы как PNG, JPG или ZIP.',
+    icon: 'image',
+    title: 'PDF → изображения',
+    description: 'Сохраните страницы как PNG или JPG.',
   },
   {
     id: 'images-to-pdf',
-    label: 'Изображения → PDF',
-    title: 'Создать PDF из изображений',
-    description: 'Соберите изображения в один PDF.',
+    icon: 'pdf',
+    title: 'Изображения → PDF',
+    description: 'Соберите снимки и сканы в один файл.',
   },
 ];
 
@@ -234,6 +235,11 @@ export default function App() {
     setResult(null);
     setError(null);
     setProgress({ phase: '', progress: 0 });
+    if (window.matchMedia('(max-width: 740px)').matches) {
+      window.requestAnimationFrame(() => {
+        document.querySelector('.operation-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
   };
 
   const addFiles = async (incoming: File[]) => {
@@ -408,19 +414,25 @@ export default function App() {
       <main>
         <section className="workspace" aria-label="Рабочее пространство PDF">
           <div className="workspace-heading">
-            <h1>Рабочее пространство PDF</h1>
+            <h1>Выберите операцию</h1>
             <span>Файлы остаются на устройстве</span>
           </div>
-          <nav className="operation-nav" aria-label="Операции с PDF">
+          <nav className="operation-grid" aria-label="Операции с PDF">
             {operations.map((operation) => (
               <button
                 type="button"
                 key={operation.id}
-                className={`operation-tab${active === operation.id ? ' active' : ''}`}
+                className={`operation-card${active === operation.id ? ' active' : ''}`}
+                aria-pressed={active === operation.id}
                 onClick={() => changeOperation(operation.id)}
                 disabled={busy || adding}
               >
-                <span>{operation.label}</span>
+                <span className="operation-card-icon"><Icon name={operation.icon} size={22} /></span>
+                <span className="operation-card-copy">
+                  <strong>{operation.title}</strong>
+                  <span>{operation.description}</span>
+                </span>
+                <Icon name="arrow" size={17} className="operation-card-arrow" />
               </button>
             ))}
           </nav>
