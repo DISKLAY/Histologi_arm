@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { degrees, PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { degrees, PDFDict, PDFDocument, PDFName, PDFNumber, PDFString } from 'pdf-lib';
 import { check, decrypt, encrypt, inspect, run } from '@arshad-shah/qpdf-wasm';
 
 async function makePdf(): Promise<Uint8Array> {
@@ -100,6 +100,33 @@ describe('QPDF WASM integration', () => {
     document.setAuthor('QPDF test');
     document.setSubject('Rotation and AcroForm preservation');
     document.catalog.set(PDFName.of('CustomQA'), PDFString.of('custom-value'));
+
+    const linkAction = document.context.obj({
+      S: PDFName.of('URI'),
+      URI: PDFString.of('https://example.com/qpdf-fidelity'),
+    });
+    const linkAnnotation = document.context.obj({
+      Type: PDFName.of('Annot'),
+      Subtype: PDFName.of('Link'),
+      Rect: [10, 130, 180, 155],
+      Border: [0, 0, 0],
+      A: linkAction,
+    });
+    pages[0].node.addAnnot(document.context.register(linkAnnotation));
+
+    const outlineRef = document.context.register(document.context.obj({
+      Type: PDFName.of('Outlines'),
+      Count: PDFNumber.of(1),
+    }));
+    const outlineItemRef = document.context.register(document.context.obj({
+      Title: PDFString.of('QA bookmark'),
+      Parent: outlineRef,
+      Dest: document.context.obj([pages[0].ref, PDFName.of('Fit')]),
+    }));
+    const outlineDictionary = document.context.lookup(outlineRef, PDFDict);
+    outlineDictionary.set(PDFName.of('First'), outlineItemRef);
+    outlineDictionary.set(PDFName.of('Last'), outlineItemRef);
+    document.catalog.set(PDFName.of('Outlines'), outlineRef);
     await document.attach(new TextEncoder().encode('attachment-content'), 'qa-attachment.txt', {
       mimeType: 'text/plain',
       description: 'QPDF attachment preservation fixture',
@@ -119,6 +146,17 @@ describe('QPDF WASM integration', () => {
     expect(restored.getAuthor()).toBe('QPDF test');
     expect(restored.getSubject()).toBe('Rotation and AcroForm preservation');
     expect(restored.catalog.lookup(PDFName.of('CustomQA'), PDFString)?.decodeText()).toBe('custom-value');
+
+    const restoredOutlines = restored.catalog.lookup(PDFName.of('Outlines'), PDFDict);
+    const restoredFirstOutline = restoredOutlines?.lookup(PDFName.of('First'), PDFDict);
+    expect(restoredFirstOutline?.lookup(PDFName.of('Title'), PDFString)?.decodeText()).toBe('QA bookmark');
+
+    const restoredAnnotations = restored.getPages()[0].node.Annots();
+    expect(restoredAnnotations?.size()).toBe(1);
+    const restoredLink = restoredAnnotations?.lookup(0, PDFDict);
+    const restoredLinkAction = restoredLink?.lookup(PDFName.of('A'), PDFDict);
+    expect(restoredLinkAction?.lookup(PDFName.of('URI'), PDFString)?.decodeText()).toBe('https://example.com/qpdf-fidelity');
+
     const attachments = await run(['--list-attachments', 'output.pdf'], { 'output.pdf': decrypted.bytes });
     expect(attachments.stdout).toContain('qa-attachment.txt');
 
