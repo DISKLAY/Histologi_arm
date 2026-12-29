@@ -23,6 +23,18 @@ vi.mock('./ghostscript', () => {
     }
   }
   return { GhostscriptError, runGhostscript };
+  it('отклоняет результат, если после снятия защиты изменилось число страниц', async () => {
+    getDocument.mockReturnValue({
+      promise: Promise.resolve({ numPages: 3, destroy: vi.fn().mockResolvedValue(undefined) }),
+    });
+    loadPdf.mockResolvedValue({ getPageCount: () => 2 });
+    runGhostscript.mockResolvedValue(new Uint8Array([2]));
+
+    await expect(tryDecryptPdfWithoutPassword(new Uint8Array([1]))).rejects.toThrow(
+      'без потери страниц',
+    );
+  });
+
 });
 
 import { decryptPdf, tryDecryptPdfWithoutPassword } from './pdf';
