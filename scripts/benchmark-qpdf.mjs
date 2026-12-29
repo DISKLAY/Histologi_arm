@@ -9,7 +9,7 @@ import { decrypt, encrypt } from '@arshad-shah/qpdf-wasm';
 const scriptPath = fileURLToPath(import.meta.url);
 const password = 'qpdf-memory-benchmark';
 
-function makePayload(size: number): Uint8Array {
+function makePayload(size) {
   const bytes = new Uint8Array(size);
   let state = 0x12345678;
   for (let index = 0; index < bytes.length; index += 1) {
@@ -19,11 +19,11 @@ function makePayload(size: number): Uint8Array {
   return bytes;
 }
 
-function mb(bytes: number): number {
+function mb(bytes) {
   return Math.round((bytes / (1024 * 1024)) * 10) / 10;
 }
 
-async function runChild(inputPath: string, sizeMB: number): Promise<void> {
+async function runChild(inputPath, sizeMB) {
   const input = new Uint8Array(await readFile(inputPath));
   if (globalThis.gc) globalThis.gc();
   const rssBefore = process.memoryUsage().rss;
@@ -44,7 +44,7 @@ async function runChild(inputPath: string, sizeMB: number): Promise<void> {
   }));
 }
 
-async function runParent(): Promise<void> {
+async function runParent() {
   const directory = await mkdtemp(join(tmpdir(), 'qpdf-wasm-benchmark-'));
   try {
     for (const sizeMB of [2, 5, 10, 20]) {
