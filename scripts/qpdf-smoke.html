@@ -3,22 +3,6 @@
 <head><meta charset="utf-8"><title>QPDF Worker smoke test</title></head>
 <body>
   <p id="result">running</p>
-  <script type="module">
-    import { decryptWithQpdf } from '/src/lib/qpdf.ts';
-
-    const result = document.getElementById('result');
-    try {
-      const response = await fetch('/qpdf-smoke-input.pdf');
-      if (!response.ok) throw new Error('Could not load encrypted PDF fixture.');
-      const input = new Uint8Array(await response.arrayBuffer());
-      const output = await decryptWithQpdf(input, 'browser-qpdf-password');
-      if (!output.bytes.byteLength) throw new Error('QPDF returned an empty PDF.');
-      result.textContent = 'PASS: ' + output.bytes.byteLength + ' bytes';
-      document.documentElement.dataset.qpdfSmoke = 'pass';
-    } catch (error) {
-      result.textContent = 'FAIL: ' + (error instanceof Error ? error.message : String(error));
-      document.documentElement.dataset.qpdfSmoke = 'fail';
-    }
-  </script>
+  <script type="module" src="/scripts/qpdf-smoke.ts"></script>
 </body>
 </html>
