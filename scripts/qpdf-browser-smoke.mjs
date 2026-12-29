@@ -9,6 +9,7 @@ import { encrypt } from '@arshad-shah/qpdf-wasm';
 const root = process.cwd();
 const fixturePath = join(root, 'public', 'qpdf-smoke-input.pdf');
 const signatureFixturePath = join(root, 'public', 'qpdf-signature-smoke.pdf');
+const ghostscriptFixturePath = join(root, 'public', 'ghostscript-smoke-input.pdf');
 const serverUrl = 'http://127.0.0.1:4179/scripts/qpdf-smoke.html';
 const debugUrl = 'http://127.0.0.1:9222/json/list';
 const password = 'browser-qpdf-password';
@@ -104,6 +105,7 @@ async function createFixture() {
   document.addPage([300, 400]);
   document.setTitle('QPDF browser worker smoke test');
   const source = await document.save();
+  await writeFile(ghostscriptFixturePath, source);
   const encrypted = await encrypt(source, {
     userPassword: password,
     ownerPassword: 'browser-qpdf-owner',
@@ -224,6 +226,7 @@ async function main() {
     await stopChild(server);
     await rm(fixturePath, { force: true });
     await rm(signatureFixturePath, { force: true });
+    await rm(ghostscriptFixturePath, { force: true });
     await rm(profile, { recursive: true, force: true });
   }
 }
