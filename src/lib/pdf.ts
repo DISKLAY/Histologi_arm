@@ -46,7 +46,7 @@ export async function inspectPdfDocument(
   try {
     const fields = await document.getFieldObjects();
     const signatureFieldCount = fields
-      ? Object.values(fields).flat().filter((field) => field.type === 'signature').length
+      ? Object.values(fields).flat().filter((field) => (field as { type?: string }).type === 'signature').length
       : 0;
     return { pageCount: document.numPages, signatureFieldCount };
   } finally {
