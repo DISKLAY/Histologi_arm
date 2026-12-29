@@ -33,7 +33,6 @@ export async function getPdfPageCount(bytes: Uint8Array): Promise<number> {
   return document.getPageCount();
 }
 
-
 export async function tryDecryptPdfWithoutPassword(
   bytes: Uint8Array,
 ): Promise<{ bytes: Uint8Array; pageCount: number } | null> {
@@ -86,7 +85,10 @@ export async function decryptPdf(bytes: Uint8Array, password: string): Promise<U
     ]);
   } catch (error) {
     if (error instanceof GhostscriptError) {
-      throw new Error('Ghostscript не смог расшифровать PDF. Проверьте пароль, формат шифрования и целостность файла.', { cause: error });
+      throw new Error(
+        'Ghostscript не смог расшифровать PDF. Проверьте пароль, формат шифрования и целостность файла.',
+        { cause: error },
+      );
     }
     throw error;
   }
