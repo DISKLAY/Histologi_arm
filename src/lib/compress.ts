@@ -1,26 +1,7 @@
-import ghostscriptWasmUrl from '@okathira/ghostpdl-wasm/gs.wasm?url';
+import { GhostscriptError, runGhostscript } from './ghostscript';
 import type { ProgressCallback } from './files';
 
 export type CompressionPreset = 'screen' | 'ebook' | 'printer';
-
-interface GhostscriptModule {
-  FS: {
-    writeFile(path: string, data: Uint8Array): void;
-    readFile(path: string): Uint8Array;
-  };
-  callMain(args: string[]): number;
-}
-
-async function loadGhostscript(): Promise<GhostscriptModule> {
-  const wasmUrl = ghostscriptWasmUrl;
-  const [{ default: loadGhostscript }, response] = await Promise.all([
-    import('@okathira/ghostpdl-wasm'),
-    fetch(wasmUrl),
-  ]);
-  if (!response.ok) throw new Error('Не удалось загрузить локальный Ghostscript WASM.');
-  const wasmBinary = await response.arrayBuffer();
-  return loadGhostscript({ wasmBinary }) as Promise<GhostscriptModule>;
-}
 
 export async function compressPdf(
   bytes: Uint8Array,
@@ -28,12 +9,9 @@ export async function compressPdf(
   onProgress?: ProgressCallback,
 ): Promise<Uint8Array> {
   onProgress?.({ phase: 'Загружаем Ghostscript WASM', progress: 0.08 });
-  const ghostscript = await loadGhostscript();
   onProgress?.({ phase: 'Сжимаем PDF на устройстве', progress: 0.35 });
-  ghostscript.FS.writeFile('input.pdf', bytes);
-  let status: number;
   try {
-    status = ghostscript.callMain([
+    const output = await runGhostscript(bytes, [
       '-q',
       '-dBATCH',
       '-dNOPAUSE',
@@ -44,15 +22,13 @@ export async function compressPdf(
       '-dDetectDuplicateImages=true',
       '-dCompressFonts=true',
       '-dSubsetFonts=true',
-      '-sOutputFile=output.pdf',
-      'input.pdf',
     ]);
+    onProgress?.({ phase: 'Сжатие завершено', progress: 1 });
+    return output;
   } catch (error) {
-    throw new Error(`Ghostscript не смог обработать документ: ${error instanceof Error ? error.message : String(error)}`);
+    if (error instanceof GhostscriptError && error.status !== undefined) {
+      throw new Error(`Ghostscript завершился с кодом ${error.status}. Проверьте PDF и попробуйте другой режим.`);
+    }
+    throw error;
   }
-  if (status !== 0) throw new Error(`Ghostscript завершился с кодом ${status}. Проверьте PDF и попробуйте другой режим.`);
-  const output = ghostscript.FS.readFile('output.pdf');
-  if (!output?.length) throw new Error('Ghostscript не вернул сжатый PDF.');
-  onProgress?.({ phase: 'Сжатие завершено', progress: 1 });
-  return output;
 }

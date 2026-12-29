@@ -34,6 +34,17 @@ interface SelectedFile {
   pageCount?: number;
 }
 
+interface DecryptedPdf {
+  bytes: Uint8Array;
+  pageCount: number;
+}
+
+interface PendingPasswordRequest {
+  fileName: string;
+  validate: (password: string) => Promise<DecryptedPdf>;
+  resolve: (result: DecryptedPdf | null) => void;
+}
+
 const operations: OperationConfig[] = [
   {
     id: 'merge',
@@ -87,10 +98,15 @@ function makeId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+function isEncryptedPdfError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /encrypted|password/i.test(message);
+}
+
 function friendlyError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/[А-Яа-яЁё]/.test(message)) return message;
-  if (/encrypt|password/i.test(message)) return 'PDF защищён паролем. Снимите защиту и попробуйте снова.';
+  if (/encrypt|password/i.test(message)) return 'Неверный пароль или PDF повреждён. Проверьте пароль и попробуйте ещё раз.';
   if (/invalid pdf|corrupt|unexpected end/i.test(message)) return 'Не удалось прочитать PDF. Проверьте, что файл не повреждён.';
   if (/network|fetch|failed to load/i.test(message)) return 'Не удалось загрузить локальный ресурс. Проверьте офлайн-кэш и перезагрузите страницу.';
   return 'Не удалось выполнить операцию. Проверьте файл и попробуйте ещё раз.';
@@ -217,7 +233,12 @@ export default function App() {
   const [imagesDpi, setImagesDpi] = useState(150);
   const [imagesOcr, setImagesOcr] = useState(false);
   const [modal, setModal] = useState<'licenses' | 'install' | null>(null);
+  const [passwordRequest, setPasswordRequest] = useState<{ fileName: string } | null>(null);
+  const [passwordValue, setPasswordValue] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordChecking, setPasswordChecking] = useState(false);
   const activeRef = useRef(active);
+  const pendingPasswordRef = useRef<PendingPasswordRequest | null>(null);
 
   useEffect(() => { activeRef.current = active; }, [active]);
 
@@ -242,6 +263,45 @@ export default function App() {
     }
   };
 
+  const requestPassword = (
+    fileName: string,
+    validate: (password: string) => Promise<DecryptedPdf>,
+  ): Promise<DecryptedPdf | null> => new Promise<DecryptedPdf | null>((resolve) => {
+    pendingPasswordRef.current = { fileName, validate, resolve };
+    setPasswordRequest({ fileName });
+    setPasswordValue('');
+    setPasswordError(null);
+    setPasswordChecking(false);
+  });
+
+  const finishPasswordRequest = (result: DecryptedPdf | null) => {
+    const pending = pendingPasswordRef.current;
+    if (!pending) return;
+    pendingPasswordRef.current = null;
+    setPasswordRequest(null);
+    setPasswordValue('');
+    setPasswordError(null);
+    setPasswordChecking(false);
+    pending.resolve(result);
+  };
+
+  const cancelPassword = () => finishPasswordRequest(null);
+
+  const submitPassword = async () => {
+    const pending = pendingPasswordRef.current;
+    if (!pending || passwordChecking) return;
+    setPasswordChecking(true);
+    setPasswordError(null);
+    try {
+      const decrypted = await pending.validate(passwordValue);
+      if (pendingPasswordRef.current === pending) finishPasswordRequest(decrypted);
+    } catch (error) {
+      if (pendingPasswordRef.current === pending) setPasswordError(friendlyError(error));
+    } finally {
+      if (pendingPasswordRef.current === pending) setPasswordChecking(false);
+    }
+  };
+
   const addFiles = async (incoming: File[]) => {
     if (!incoming.length || busy) return;
     const targetOperation = activeRef.current;
@@ -249,18 +309,41 @@ export default function App() {
     setAdding(true);
     setError(null);
     setResult(null);
+    const additions: SelectedFile[] = [];
     try {
-      const additions = await Promise.all(selected.map(async (file): Promise<SelectedFile> => {
+      for (const file of selected) {
         const bytes = await fileToBytes(file);
+        let processedBytes = bytes;
         let pages: number | undefined;
         if (isPdf(file)) {
+          const { decryptPdf, getPdfPageCount, validatePdfPassword } = await import('./lib/pdf');
           try {
-            const { getPdfPageCount } = await import('./lib/pdf');
             pages = await getPdfPageCount(bytes);
-          } catch { pages = undefined; }
+          } catch (error) {
+            if (!isEncryptedPdfError(error)) {
+              pages = undefined;
+            } else {
+              const decrypted = await requestPassword(
+                file.name,
+                async (password) => {
+                  const expectedPages = await validatePdfPassword(bytes, password);
+                  const decryptedBytes = await decryptPdf(bytes, password);
+                  const pageCount = await getPdfPageCount(decryptedBytes);
+                  if (pageCount !== expectedPages) {
+                    throw new Error('Не удалось расшифровать PDF без потери страниц. Проверьте пароль или файл.');
+                  }
+                  return { bytes: decryptedBytes, pageCount };
+                },
+              );
+              if (!decrypted) return;
+              processedBytes = decrypted.bytes;
+              pages = decrypted.pageCount;
+            }
+          }
         }
-        return { id: makeId(), file, bytes, pageCount: pages };
-      }));
+        additions.push({ id: makeId(), file, bytes: processedBytes, pageCount: pages });
+        if (activeRef.current !== targetOperation) return;
+      }
       if (activeRef.current !== targetOperation) return;
       setFiles((current) => {
         const canAppend = targetOperation === 'merge' || targetOperation === 'images-to-pdf';
@@ -532,6 +615,32 @@ export default function App() {
         </div>
       </footer>
 
+      {passwordRequest && (
+        <Modal title="Введите пароль PDF" onClose={cancelPassword}>
+          <form onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
+            <p>Для файла <strong className="password-file-name">{passwordRequest.fileName}</strong> нужен пароль.</p>
+            <label className="field password-field">
+              <span>Пароль</span>
+              <input
+                type="password"
+                value={passwordValue}
+                onChange={(event) => { setPasswordValue(event.target.value); setPasswordError(null); }}
+                disabled={passwordChecking}
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+            </label>
+            {passwordError && <div className="alert alert-error" role="alert">{passwordError}</div>}
+            <p className="modal-note">Пароль обрабатывается только на вашем устройстве и не сохраняется. Исходный файл не изменяется, результат будет без пароля.</p>
+            <div className="password-actions">
+              <button type="button" className="text-button" onClick={cancelPassword} disabled={passwordChecking}>Отмена</button>
+              <button type="submit" className="primary-button" disabled={passwordChecking}>{passwordChecking ? 'Открываем…' : 'Открыть PDF'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {modal === 'install' && (
         <Modal title="Установить Полка PDF" onClose={() => setModal(null)}>
           <div className="install-instructions">

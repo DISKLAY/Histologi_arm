@@ -1,6 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { assetUrl } from './assets';
+import { GhostscriptError, runGhostscript } from './ghostscript';
 import { fileBaseName, resultName } from './files';
 import type { ProgressCallback } from './files';
 
@@ -14,10 +15,11 @@ async function getPdfJs(): Promise<typeof import('pdfjs-dist')> {
   return pdfJsModule;
 }
 
-export async function loadPdfJsDocument(bytes: Uint8Array): Promise<PDFDocumentProxy> {
+export async function loadPdfJsDocument(bytes: Uint8Array, password?: string): Promise<PDFDocumentProxy> {
   const pdfJs = await getPdfJs();
   const task = pdfJs.getDocument({
     data: bytes.slice(),
+    ...(password !== undefined ? { password } : {}),
     isEvalSupported: false,
     standardFontDataUrl: assetUrl('pdfjs/standard_fonts/'),
     cMapUrl: assetUrl('pdfjs/cmaps/'),
@@ -29,6 +31,35 @@ export async function loadPdfJsDocument(bytes: Uint8Array): Promise<PDFDocumentP
 export async function getPdfPageCount(bytes: Uint8Array): Promise<number> {
   const document = await PDFDocument.load(bytes);
   return document.getPageCount();
+}
+
+export async function validatePdfPassword(bytes: Uint8Array, password: string): Promise<number> {
+  const document = await loadPdfJsDocument(bytes, password);
+  try {
+    return document.numPages;
+  } finally {
+    await document.destroy();
+  }
+}
+
+export async function decryptPdf(bytes: Uint8Array, password: string): Promise<Uint8Array> {
+  try {
+    return await runGhostscript(bytes, [
+      '-q',
+      '-dBATCH',
+      '-dNOPAUSE',
+      '-dSAFER',
+      '-sDEVICE=pdfwrite',
+      '-dCompatibilityLevel=1.7',
+      '-dPDFSETTINGS=/prepress',
+      `-sPDFPassword=${password}`,
+    ]);
+  } catch (error) {
+    if (error instanceof GhostscriptError) {
+      throw new Error('Неверный пароль или PDF повреждён. Проверьте пароль и попробуйте ещё раз.');
+    }
+    throw error;
+  }
 }
 
 export async function mergePdfs(

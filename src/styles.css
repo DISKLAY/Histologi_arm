@@ -217,6 +217,10 @@ footer a:hover { color: var(--accent); text-decoration: underline; text-underlin
 .help-steps strong { display: block; margin-bottom: 3px; color: var(--ink); font-size: 13px; }
 .modal-note { margin: 23px 0 0; padding: 13px; border: 1px solid var(--line-soft); border-radius: 2px; color: var(--muted); background: #f2f6f8; font-size: 11px; }
 .modal-content a { color: var(--accent-dark); text-underline-offset: 3px; }
+.password-file-name { color: var(--ink); overflow-wrap: anywhere; }
+.password-field { margin-top: 18px; }
+.password-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 22px; }
+.password-actions .primary-button { min-width: 140px; }
 .license-list { display: grid; gap: 19px; }
 .license-list > div { padding-bottom: 17px; border-bottom: 1px solid var(--line-soft); }
 .license-list > div:last-child { padding-bottom: 0; border: 0; }
