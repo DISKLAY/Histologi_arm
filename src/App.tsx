@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, ReactNode } from 'react';
 import { Icon } from './components/Icon';
+import { InstallAppButton } from './components/InstallAppButton';
 import type { IconName } from './components/Icon';
 import type { CompressionPreset } from './lib/compress';
 import {
@@ -222,7 +223,7 @@ export default function App() {
   const [imageFormat, setImageFormat] = useState<'png' | 'jpeg'>('png');
   const [imagesDpi, setImagesDpi] = useState(150);
   const [imagesOcr, setImagesOcr] = useState(false);
-  const [modal, setModal] = useState<'help' | 'licenses' | null>(null);
+  const [modal, setModal] = useState<'help' | 'licenses' | 'install' | null>(null);
   const activeRef = useRef(active);
 
   useEffect(() => { activeRef.current = active; }, [active]);
@@ -420,6 +421,10 @@ export default function App() {
             <h1>Документы —<br /><em>без облака.</em></h1>
             <p>Соединяйте, разделяйте, сжимайте и распознавайте PDF прямо на вашем устройстве. Быстро, приватно и без лишних шагов.</p>
             <div className="hero-tags"><span><Icon name="lock" size={15} /> Файлы не покидают устройство</span><span><Icon name="check" size={15} /> Работает без интернета</span></div>
+            <div className="hero-actions">
+              <InstallAppButton onInstructions={() => setModal('install')} />
+              <span className="install-hint">PWA · работает офлайн</span>
+            </div>
           </div>
           <div className="hero-card">
             <div className="hero-card-icon"><Icon name="shield" size={32} /></div>
@@ -539,6 +544,16 @@ export default function App() {
 
       <footer><span>Полка PDF · документы остаются на устройстве</span><a href="https://github.com/DISKLAY/Histologi_arm" target="_blank" rel="noreferrer">Открытый код на GitHub <Icon name="arrow" size={14} /></a></footer>
 
+      {modal === 'install' && (
+        <Modal title="Установить Полка PDF" onClose={() => setModal(null)}>
+          <div className="install-instructions">
+            <p><strong>Android / Chrome</strong>Откройте меню ⋮ и выберите «Установить приложение» или «Добавить на главный экран».</p>
+            <p><strong>iPhone / iPad / Safari</strong>Нажмите «Поделиться» → «На экран “Домой”».</p>
+            <p><strong>Компьютер</strong>Нажмите значок установки в адресной строке или выберите «Установить Полка PDF» в меню браузера.</p>
+          </div>
+          <p className="modal-note">Если нативная кнопка установки недоступна, используйте эти шаги. После установки приложение откроется без адресной строки браузера, а офлайн-режим будет доступен после первой загрузки.</p>
+        </Modal>
+      )}
       {modal === 'help' && <Modal title="Как работает Полка PDF" onClose={() => setModal(null)}><div className="help-steps"><div><span>1</span><p><strong>Выберите файл</strong>Перетащите документ или изображение в рабочее пространство.</p></div><div><span>2</span><p><strong>Настройте операцию</strong>Выберите режим, качество и нужные страницы.</p></div><div><span>3</span><p><strong>Скачайте результат</strong>Файл будет готов на вашем устройстве, без загрузки на сервер.</p></div></div><p className="modal-note">При первом запуске PWA кэшируются локальные OCR-модели и WASM-компоненты. После этого приложение работает без интернета.</p></Modal>}
       {modal === 'licenses' && <Modal title="Лицензии и исходные материалы" onClose={() => setModal(null)}><div className="license-list"><div><strong>Ghostscript / GhostPDL</strong><p>AGPL-3.0-or-later. Версия WASM: 1.1.0; исходный GhostPDL: коммит <code>2d6e764c1f4a73520ed6de6dd3fa78ad30cd6a63</code>.</p><a href={licenseUrl('ghostpdl-LICENSE.txt')} target="_blank" rel="noreferrer">Текст лицензии</a><a href={licenseUrl('ghostpdl-source.md')} target="_blank" rel="noreferrer">Исходный код и сборка</a></div><div><strong>Tesseract.js и языковые модели</strong><p>Apache-2.0 и MIT. Worker, WASM-ядро и модели rus+eng хранятся локально.</p><a href={licenseUrl('tesseract.js-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия Tesseract.js</a></div><div><strong>PDF.js и pdf-lib</strong><p>Apache-2.0 и MIT соответственно. Полные уведомления доступны в разделе исходных материалов.</p><a href={licenseUrl('pdfjs-dist-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия PDF.js</a><a href={licenseUrl('pdf-lib-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия pdf-lib</a></div></div><p className="modal-note">Исходники GhostPDL и сборочные материалы зафиксированы по точному коммиту в <a href={licenseUrl('notices.md')} target="_blank" rel="noreferrer">полных уведомлениях</a>.</p></Modal>}
     </div>

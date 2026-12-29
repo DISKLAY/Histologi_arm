@@ -9,6 +9,7 @@ describe('интерфейс', () => {
     expect(html).toContain('Документы');
     expect(html).toContain('Объединить PDF');
     expect(html).toContain('100% офлайн');
+    expect(html).toContain('Установить приложение');
     expect(html).toContain('Файлы не покидают устройство');
   });
 });

@@ -22,6 +22,7 @@ export default defineConfig({
         short_name: 'Полка PDF',
         description: 'Соединение, разделение, сжатие, OCR и конвертация PDF прямо на устройстве.',
         lang: 'ru',
+        id: './',
         start_url: './',
         scope: './',
         display: 'standalone',
