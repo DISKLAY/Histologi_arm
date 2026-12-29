@@ -23,34 +23,6 @@ vi.mock('./ghostscript', () => {
     }
   }
   return { GhostscriptError, runGhostscript };
-  it('снимает ограничения, если PDF.js открывает документ с пустым паролем', async () => {
-    const source = new Uint8Array([1, 2, 3]);
-    const decrypted = new Uint8Array([4, 5, 6]);
-    const destroy = vi.fn().mockResolvedValue(undefined);
-    getDocument.mockReturnValue({
-      promise: Promise.resolve({ numPages: 3, destroy }),
-    });
-    loadPdf.mockResolvedValue({ getPageCount: () => 3 });
-    runGhostscript.mockResolvedValue(decrypted);
-
-    await expect(tryDecryptPdfWithoutPassword(source)).resolves.toEqual({
-      bytes: decrypted,
-      pageCount: 3,
-    });
-
-    expect(destroy).toHaveBeenCalledOnce();
-    expect(runGhostscript.mock.calls[0][1]).toContain('-sPDFPassword=');
-  });
-
-  it('не пытается расшифровать без пароля, если PDF.js требует пароль', async () => {
-    const passwordError = new Error('Password required');
-    passwordError.name = 'PasswordException';
-    getDocument.mockReturnValue({ promise: Promise.reject(passwordError) });
-
-    await expect(tryDecryptPdfWithoutPassword(new Uint8Array([1]))).resolves.toBeNull();
-    expect(runGhostscript).not.toHaveBeenCalled();
-  });
-
 });
 
 import { decryptPdf, tryDecryptPdfWithoutPassword } from './pdf';
@@ -83,5 +55,33 @@ describe('расшифровка PDF', () => {
     await expect(decryptPdf(new Uint8Array([1]), 'wrong')).rejects.toThrow(
       'Ghostscript не смог расшифровать PDF',
     );
+  });
+
+  it('снимает ограничения, если PDF.js открывает документ с пустым паролем', async () => {
+    const source = new Uint8Array([1, 2, 3]);
+    const decrypted = new Uint8Array([4, 5, 6]);
+    const destroy = vi.fn().mockResolvedValue(undefined);
+    getDocument.mockReturnValue({
+      promise: Promise.resolve({ numPages: 3, destroy }),
+    });
+    loadPdf.mockResolvedValue({ getPageCount: () => 3 });
+    runGhostscript.mockResolvedValue(decrypted);
+
+    await expect(tryDecryptPdfWithoutPassword(source)).resolves.toEqual({
+      bytes: decrypted,
+      pageCount: 3,
+    });
+
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(runGhostscript.mock.calls[0][1]).toContain('-sPDFPassword=');
+  });
+
+  it('не пытается расшифровать без пароля, если PDF.js требует пароль', async () => {
+    const passwordError = new Error('Password required');
+    passwordError.name = 'PasswordException';
+    getDocument.mockReturnValue({ promise: Promise.reject(passwordError) });
+
+    await expect(tryDecryptPdfWithoutPassword(new Uint8Array([1]))).resolves.toBeNull();
+    expect(runGhostscript).not.toHaveBeenCalled();
   });
 });
