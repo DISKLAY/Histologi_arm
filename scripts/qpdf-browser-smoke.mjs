@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { encrypt } from '@arshad-shah/qpdf-wasm';
@@ -7,7 +8,12 @@ import { encrypt } from '@arshad-shah/qpdf-wasm';
 const root = process.cwd();
 const fixturePath = join(root, 'public', 'qpdf-smoke-input.pdf');
 const serverUrl = 'http://127.0.0.1:4179/scripts/qpdf-smoke.html';
+const debugUrl = 'http://127.0.0.1:9222/json/list';
 const password = 'browser-qpdf-password';
+
+async function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 async function waitForServer(url, server) {
   for (let attempt = 0; attempt < 80; attempt += 1) {
@@ -18,9 +24,27 @@ async function waitForServer(url, server) {
     } catch {
       // The server is still starting.
     }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await delay(250);
   }
   throw new Error('Timed out waiting for Vite dev server.');
+}
+
+async function waitForTarget(browserProcess) {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    if (browserProcess.exitCode !== null) throw new Error('Chrome exited before opening the test page.');
+    try {
+      const response = await fetch(debugUrl);
+      if (response.ok) {
+        const targets = await response.json();
+        const target = targets.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
+        if (target) return target;
+      }
+    } catch {
+      // Chrome is still starting.
+    }
+    await delay(250);
+  }
+  throw new Error('Timed out waiting for the Chrome DevTools target.');
 }
 
 async function createFixture() {
@@ -35,13 +59,55 @@ async function createFixture() {
   await writeFile(fixturePath, encrypted.bytes);
 }
 
+function connectCdp(url) {
+  const socket = new WebSocket(url);
+  const pending = new Map();
+  const runtimeErrors = [];
+  let nextId = 0;
+
+  const ready = new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true });
+    socket.addEventListener('error', reject, { once: true });
+  });
+
+  socket.addEventListener('message', (event) => {
+    let message;
+    try {
+      message = JSON.parse(String(event.data));
+    } catch {
+      return;
+    }
+    if (message.method === 'Runtime.exceptionThrown') {
+      runtimeErrors.push(message.params.exceptionDetails?.text || 'JavaScript runtime exception');
+    }
+    if (message.id !== undefined) {
+      const callbacks = pending.get(message.id);
+      if (!callbacks) return;
+      pending.delete(message.id);
+      if (message.error) callbacks.reject(new Error(message.error.message));
+      else callbacks.resolve(message.result);
+    }
+  });
+
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+
+  return { socket, ready, send, runtimeErrors };
+}
+
 async function main() {
   await createFixture();
+  const profile = await mkdtemp(join(tmpdir(), 'qpdf-browser-profile-'));
   const vitePath = join(root, 'node_modules', 'vite', 'bin', 'vite.js');
   const server = spawn(process.execPath, [vitePath, '--host', '127.0.0.1', '--port', '4179', '--strictPort'], {
     stdio: 'ignore',
     env: process.env,
   });
+  let browserProcess;
+  let cdp;
 
   try {
     await waitForServer(serverUrl, server);
@@ -56,29 +122,51 @@ async function main() {
     }
     if (!browser) throw new Error('Chrome/Chromium is not installed on this runner.');
 
-    const result = spawnSync(browser, [
+    browserProcess = spawn(browser, [
       '--headless=new',
       '--no-sandbox',
       '--disable-gpu',
       '--disable-dev-shm-usage',
-      '--virtual-time-budget=30000',
-      '--dump-dom',
+      '--remote-debugging-address=127.0.0.1',
+      '--remote-debugging-port=9222',
+      '--remote-allow-origins=*',
+      '--user-data-dir=' + profile,
       serverUrl,
-    ], {
-      encoding: 'utf8',
-      timeout: 60000,
-      maxBuffer: 2 * 1024 * 1024,
-    });
+    ], { stdio: 'ignore' });
 
-    const output = (result.stdout || '') + (result.stderr || '');
-    if (result.error) throw result.error;
-    if (result.status !== 0 || !output.includes('data-qpdf-smoke="pass"')) {
-      throw new Error('Browser QPDF Worker smoke test failed.\n' + output.slice(-6000));
+    const target = await waitForTarget(browserProcess);
+    cdp = connectCdp(target.webSocketDebuggerUrl);
+    await cdp.ready;
+    await cdp.send('Runtime.enable');
+    await cdp.send('Page.enable');
+
+    let lastValue = null;
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      const response = await cdp.send('Runtime.evaluate', {
+        expression: "({ state: document.documentElement.dataset.qpdfSmoke || '', text: document.getElementById('result')?.textContent || '' })",
+        returnByValue: true,
+        awaitPromise: true,
+      });
+      lastValue = response.result?.value ?? null;
+      if (lastValue?.state === 'pass') {
+        console.log('QPDF browser Worker smoke test passed: ' + lastValue.text);
+        return;
+      }
+      if (lastValue?.state === 'fail') {
+        throw new Error('Browser QPDF Worker failed: ' + lastValue.text);
+      }
+      if (cdp.runtimeErrors.length) {
+        throw new Error('Browser JavaScript error: ' + cdp.runtimeErrors.join('; '));
+      }
+      await delay(250);
     }
-    console.log('QPDF browser Worker smoke test passed.');
+    throw new Error('Timed out waiting for QPDF Worker result: ' + JSON.stringify(lastValue));
   } finally {
-    server.kill('SIGTERM');
+    if (cdp) cdp.socket.close();
+    if (browserProcess && browserProcess.exitCode === null) browserProcess.kill('SIGTERM');
+    if (server.exitCode === null) server.kill('SIGTERM');
     await rm(fixturePath, { force: true });
+    await rm(profile, { recursive: true, force: true });
   }
 }
 

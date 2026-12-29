@@ -218,6 +218,8 @@ footer a:hover { color: var(--accent); text-decoration: underline; text-underlin
 .modal-note { margin: 23px 0 0; padding: 13px; border: 1px solid var(--line-soft); border-radius: 2px; color: var(--muted); background: #f2f6f8; font-size: 11px; }
 .modal-content a { color: var(--accent-dark); text-underline-offset: 3px; }
 .password-file-name { color: var(--ink); overflow-wrap: anywhere; }
+.signature-warning-files { margin: 12px 0 0; padding-left: 20px; color: var(--ink); }
+.signature-warning-files li { margin: 4px 0; overflow-wrap: anywhere; word-break: break-word; }
 .password-field { margin-top: 18px; }
 .password-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 22px; }
 .password-actions .primary-button { min-width: 140px; }
