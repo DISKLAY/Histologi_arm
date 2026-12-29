@@ -64,4 +64,17 @@ describe('QPDF worker client', () => {
     await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
     expect(worker.terminated).toBe(true);
   });
+
+  it('rejects an oversized encrypted PDF before creating a Worker', async () => {
+    vi.stubGlobal('Worker', MockWorker);
+    const { assertQpdfInputSize, QPDF_MAX_INPUT_BYTES, decryptWithQpdf } = await import('./qpdf');
+    const input = new Uint8Array(QPDF_MAX_INPUT_BYTES + 1);
+
+    expect(() => assertQpdfInputSize(input)).toThrow('лимит 10 МБ');
+    await expect(decryptWithQpdf(input, 'secret')).rejects.toMatchObject({
+      code: 'FILE_TOO_LARGE',
+    });
+    expect(MockWorker.instances).toHaveLength(0);
+  });
+
 });

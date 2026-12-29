@@ -112,6 +112,7 @@ function friendlyError(error: unknown): string {
   if (code === 'UNSUPPORTED_ENCRYPTION') return 'Этот тип шифрования PDF пока не поддерживается.';
   if (code === 'CORRUPT_PDF') return 'Не удалось прочитать PDF. Файл повреждён или имеет некорректную структуру.';
   if (code === 'WASM_ERROR') return 'Не удалось загрузить локальный модуль обработки PDF. Перезагрузите приложение и попробуйте ещё раз.';
+  if (code === 'FILE_TOO_LARGE') return 'Зашифрованный PDF превышает лимит 10 МБ для безопасной расшифровки на устройстве.';
   if (/[А-Яа-яЁё]/.test(message)) return message;
   if (/unsupported.*(encryption|security)|security handler.*unsupported/i.test(message)) return 'Этот тип шифрования PDF пока не поддерживается.';
   if (/encrypt|password/i.test(message)) return 'Неверный пароль или PDF повреждён. Проверьте пароль и попробуйте ещё раз.';
@@ -356,6 +357,7 @@ export default function App() {
               getPdfPageCount,
               inspectPdfDocument,
               tryDecryptPdfWithoutPassword,
+              assertQpdfInputSize,
             } = await import('./lib/pdf');
             try {
               pages = await getPdfPageCount(bytes);
@@ -380,6 +382,7 @@ export default function App() {
                   pages = unlocked.pageCount;
                   signatureFieldCount = unlocked.signatureFieldCount;
                 } else {
+                  assertQpdfInputSize(bytes);
                   const decrypted = await requestPassword(
                     file.name,
                     async (password) => {

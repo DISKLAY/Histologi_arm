@@ -8,7 +8,8 @@ export type QpdfErrorCode =
   | 'UNSUPPORTED_ENCRYPTION'
   | 'CORRUPT_PDF'
   | 'QPDF_ERROR'
-  | 'WASM_ERROR';
+  | 'WASM_ERROR'
+  | 'FILE_TOO_LARGE';
 
 export interface QpdfWorkerRequest {
   id: number;

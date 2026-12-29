@@ -7,6 +7,17 @@ import type {
 
 let requestId = 0;
 
+export const QPDF_MAX_INPUT_BYTES = 10 * 1024 * 1024;
+
+export function assertQpdfInputSize(bytes: Uint8Array): void {
+  if (bytes.byteLength > QPDF_MAX_INPUT_BYTES) {
+    throw new QpdfWorkerError(
+      'FILE_TOO_LARGE',
+      'Для расшифровки PDF действует лимит 10 МБ. Большие зашифрованные файлы могут превысить доступную память браузера.',
+    );
+  }
+}
+
 export class QpdfWorkerError extends Error {
   constructor(
     public readonly code: QpdfErrorCode,
@@ -28,6 +39,11 @@ export function decryptWithQpdf(
   password: string,
   signal?: AbortSignal,
 ): Promise<{ bytes: Uint8Array; warnings: string[] }> {
+  try {
+    assertQpdfInputSize(bytes);
+  } catch (error) {
+    return Promise.reject(error);
+  }
   if (signal?.aborted) return Promise.reject(signal.reason instanceof Error ? signal.reason : abortError());
 
   return new Promise((resolve, reject) => {
