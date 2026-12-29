@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, ReactNode } from 'react';
 import { Icon } from './components/Icon';
 import { InstallAppButton } from './components/InstallAppButton';
-import type { IconName } from './components/Icon';
 import type { CompressionPreset } from './lib/compress';
 import {
   downloadResult,
@@ -25,7 +24,6 @@ interface OperationConfig {
   label: string;
   title: string;
   description: string;
-  icon: IconName;
 }
 
 interface SelectedFile {
@@ -40,43 +38,37 @@ const operations: OperationConfig[] = [
     id: 'merge',
     label: 'Объединить',
     title: 'Объединить PDF',
-    description: 'Соберите несколько документов в одном файле и задайте порядок страниц.',
-    icon: 'merge',
+    description: 'Объедините несколько PDF в один файл.',
   },
   {
     id: 'split',
     label: 'Разделить',
     title: 'Разделить PDF',
-    description: 'Извлеките нужные страницы или разделите документ на отдельные файлы.',
-    icon: 'split',
+    description: 'Разделите PDF по страницам или диапазонам.',
   },
   {
     id: 'compress',
     label: 'Сжать',
     title: 'Сжать PDF',
-    description: 'Уменьшите размер документа локально, не отправляя его на сервер.',
-    icon: 'compress',
+    description: 'Уменьшите размер PDF на вашем устройстве.',
   },
   {
     id: 'ocr',
     label: 'OCR и поиск',
     title: 'Сделать PDF доступным для поиска',
-    description: 'Распознайте русский и английский текст и добавьте невидимый текстовый слой.',
-    icon: 'ocr',
+    description: 'Добавьте текстовый слой для поиска по PDF.',
   },
   {
     id: 'pdf-to-images',
     label: 'PDF → изображения',
     title: 'Сохранить страницы как изображения',
-    description: 'Получите PNG или JPG каждой страницы и ZIP-архив с результатом.',
-    icon: 'image',
+    description: 'Сохраните страницы как PNG, JPG или ZIP.',
   },
   {
     id: 'images-to-pdf',
     label: 'Изображения → PDF',
     title: 'Создать PDF из изображений',
-    description: 'Объедините снимки и сканы в документ, при желании добавив OCR.',
-    icon: 'pdf',
+    description: 'Соберите изображения в один PDF.',
   },
 ];
 
@@ -145,8 +137,8 @@ function FileDrop({
       <button type="button" className="file-drop-button" disabled={disabled} onClick={() => inputRef.current?.click()}>
         <span className="drop-icon"><Icon name={images ? 'image' : 'upload'} size={26} /></span>
         <span>
-          <strong>{dragging ? 'Отпустите файлы' : multiple ? 'Перетащите файлы сюда' : 'Перетащите файл сюда'}</strong>
-          <span className="drop-hint">или нажмите, чтобы выбрать на устройстве</span>
+          <strong>{dragging ? 'Отпустите файлы' : images ? 'Выберите изображения' : multiple ? 'Выберите PDF-файлы' : 'Выберите PDF'}</strong>
+          <span className="drop-hint">нажмите или перетащите сюда</span>
         </span>
       </button>
     </div>
@@ -223,7 +215,7 @@ export default function App() {
   const [imageFormat, setImageFormat] = useState<'png' | 'jpeg'>('png');
   const [imagesDpi, setImagesDpi] = useState(150);
   const [imagesOcr, setImagesOcr] = useState(false);
-  const [modal, setModal] = useState<'help' | 'licenses' | 'install' | null>(null);
+  const [modal, setModal] = useState<'licenses' | 'install' | null>(null);
   const activeRef = useRef(active);
 
   useEffect(() => { activeRef.current = active; }, [active]);
@@ -408,34 +400,17 @@ export default function App() {
           <span>Полка <strong>PDF</strong></span>
         </a>
         <div className="topbar-actions">
-          <span className="offline-badge"><span className="status-dot" />100% офлайн</span>
-          <button type="button" className="text-button" onClick={() => setModal('help')}>Как это работает</button>
-          <button type="button" className="text-button" onClick={() => setModal('licenses')}>Лицензии</button>
+          <span className="offline-badge"><span className="status-dot" />Офлайн</span>
+          <InstallAppButton onInstructions={() => setModal('install')} />
         </div>
       </header>
 
       <main>
-        <section className="hero">
-          <div className="hero-copy">
-            <span className="eyebrow"><Icon name="sparkle" size={15} /> РАБОЧЕЕ ПРОСТРАНСТВО ДЛЯ PDF</span>
-            <h1>Документы —<br /><em>без облака.</em></h1>
-            <p>Соединяйте, разделяйте, сжимайте и распознавайте PDF прямо на вашем устройстве. Быстро, приватно и без лишних шагов.</p>
-            <div className="hero-tags"><span><Icon name="lock" size={15} /> Файлы не покидают устройство</span><span><Icon name="check" size={15} /> Работает без интернета</span></div>
-            <div className="hero-actions">
-              <InstallAppButton onInstructions={() => setModal('install')} />
-              <span className="install-hint">PWA · работает офлайн</span>
-            </div>
-          </div>
-          <div className="hero-card">
-            <div className="hero-card-icon"><Icon name="shield" size={32} /></div>
-            <span className="hero-card-label">ВАШИ ДОКУМЕНТЫ</span>
-            <h2>Остаются у вас</h2>
-            <p>Никаких загрузок, серверов и скрытых передач данных.</p>
-            <div className="hero-card-footer"><span className="status-dot" /> Локальная обработка</div>
-          </div>
-        </section>
-
         <section className="workspace" aria-label="Рабочее пространство PDF">
+          <div className="workspace-heading">
+            <h1>Рабочее пространство PDF</h1>
+            <span>Файлы остаются на устройстве</span>
+          </div>
           <nav className="operation-nav" aria-label="Операции с PDF">
             {operations.map((operation) => (
               <button
@@ -445,17 +420,14 @@ export default function App() {
                 onClick={() => changeOperation(operation.id)}
                 disabled={busy || adding}
               >
-                <span className="tab-icon"><Icon name={operation.icon} size={20} /></span>
                 <span>{operation.label}</span>
-                {active === operation.id && <span className="tab-active-dot" />}
               </button>
             ))}
           </nav>
 
           <section className="operation-panel">
             <div className="panel-heading">
-              <div><span className="panel-kicker">ОПЕРАЦИЯ</span><h2>{config.title}</h2><p>{config.description}</p></div>
-              <span className="panel-icon"><Icon name={config.icon} size={28} /></span>
+              <div><h2>{config.title}</h2><p>{config.description}</p></div>
             </div>
 
             <FileDrop
@@ -525,24 +497,22 @@ export default function App() {
             {result && !busy && (
               <div className="result-card">
                 <span className="result-check"><Icon name="check" size={24} /></span>
-                <div className="result-info"><span className="result-kicker">РЕЗУЛЬТАТ ГОТОВ</span><strong title={result.name}>{result.name}</strong><span>{formatBytes(result.bytes.length)}{result.originalSize ? ` · было ${formatBytes(result.originalSize)}` : ''}</span>{result.note && <small>{result.note}</small>}</div>
+                <div className="result-info"><strong title={result.name}>{result.name}</strong><span>{formatBytes(result.bytes.length)}{result.originalSize ? ` · было ${formatBytes(result.originalSize)}` : ''}</span>{result.note && <small>{result.note}</small>}</div>
                 <div className="result-actions"><button type="button" className="primary-button small" onClick={() => downloadResult(result)}><Icon name="download" size={17} />Скачать</button>{result.text && <button type="button" className="text-button" onClick={downloadText}>Текст</button>}</div>
                 {result.text && <details className="text-preview"><summary>Предпросмотр распознанного текста</summary><pre>{result.text}</pre></details>}
               </div>
             )}
 
             <div className="panel-footer">
-              <span className="local-note"><Icon name="lock" size={15} /> Обработка на устройстве</span>
               <button type="button" className="primary-button" disabled={!canRun()} onClick={() => void runOperation()}>{busy ? <><span className="spinner light" />Выполняем…</> : <><Icon name={active === 'pdf-to-images' ? 'download' : 'arrow'} size={18} />{actionLabel}</>}</button>
             </div>
             {!canRun() && !busy && <p className="run-hint">{active === 'merge' ? 'Выберите минимум два PDF-файла.' : active === 'images-to-pdf' ? 'Выберите хотя бы одно изображение.' : 'Загрузите PDF-файл, чтобы продолжить.'}</p>}
           </section>
         </section>
 
-        <section className="privacy-strip"><div><Icon name="shield" size={25} /></div><div><strong>Приватность по умолчанию</strong><p>Все операции выполняются в браузере. Мы не получаем доступ к вашим файлам.</p></div><span className="privacy-badge">Без сервера</span></section>
       </main>
 
-      <footer><span>Полка PDF · документы остаются на устройстве</span><a href="https://github.com/DISKLAY/Histologi_arm" target="_blank" rel="noreferrer">Открытый код на GitHub <Icon name="arrow" size={14} /></a></footer>
+      <footer><span>Полка PDF</span><button type="button" className="text-button" onClick={() => setModal('licenses')}>Лицензии</button></footer>
 
       {modal === 'install' && (
         <Modal title="Установить Полка PDF" onClose={() => setModal(null)}>
@@ -554,7 +524,6 @@ export default function App() {
           <p className="modal-note">Если нативная кнопка установки недоступна, используйте эти шаги. После установки приложение откроется без адресной строки браузера, а офлайн-режим будет доступен после первой загрузки.</p>
         </Modal>
       )}
-      {modal === 'help' && <Modal title="Как работает Полка PDF" onClose={() => setModal(null)}><div className="help-steps"><div><span>1</span><p><strong>Выберите файл</strong>Перетащите документ или изображение в рабочее пространство.</p></div><div><span>2</span><p><strong>Настройте операцию</strong>Выберите режим, качество и нужные страницы.</p></div><div><span>3</span><p><strong>Скачайте результат</strong>Файл будет готов на вашем устройстве, без загрузки на сервер.</p></div></div><p className="modal-note">При первом запуске PWA кэшируются локальные OCR-модели и WASM-компоненты. После этого приложение работает без интернета.</p></Modal>}
       {modal === 'licenses' && <Modal title="Лицензии и исходные материалы" onClose={() => setModal(null)}><div className="license-list"><div><strong>Ghostscript / GhostPDL</strong><p>AGPL-3.0-or-later. Версия WASM: 1.1.0; исходный GhostPDL: коммит <code>2d6e764c1f4a73520ed6de6dd3fa78ad30cd6a63</code>.</p><a href={licenseUrl('ghostpdl-LICENSE.txt')} target="_blank" rel="noreferrer">Текст лицензии</a><a href={licenseUrl('ghostpdl-source.md')} target="_blank" rel="noreferrer">Исходный код и сборка</a></div><div><strong>Tesseract.js и языковые модели</strong><p>Apache-2.0 и MIT. Worker, WASM-ядро и модели rus+eng хранятся локально.</p><a href={licenseUrl('tesseract.js-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия Tesseract.js</a></div><div><strong>PDF.js и pdf-lib</strong><p>Apache-2.0 и MIT соответственно. Полные уведомления доступны в разделе исходных материалов.</p><a href={licenseUrl('pdfjs-dist-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия PDF.js</a><a href={licenseUrl('pdf-lib-LICENSE.txt')} target="_blank" rel="noreferrer">Лицензия pdf-lib</a></div></div><p className="modal-note">Исходники GhostPDL и сборочные материалы зафиксированы по точному коммиту в <a href={licenseUrl('notices.md')} target="_blank" rel="noreferrer">полных уведомлениях</a>.</p></Modal>}
     </div>
   );
