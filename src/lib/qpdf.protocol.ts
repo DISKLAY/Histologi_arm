@@ -1,16 +1,5 @@
-export interface QpdfInspection {
-  encrypted: boolean;
-  needsPassword: boolean;
-  pdfVersion: string;
-  pageCount: number | null;
-  warnings: string[];
-  stdout: string;
-  stderr: string;
-}
-
 export interface QpdfDecryptionResult {
   bytes: ArrayBuffer;
-  pageCount: number;
   warnings: string[];
 }
 
@@ -21,10 +10,13 @@ export type QpdfErrorCode =
   | 'QPDF_ERROR'
   | 'WASM_ERROR';
 
-export type QpdfWorkerRequest =
-  | { id: number; action: 'inspect'; bytes: ArrayBuffer; password?: string }
-  | { id: number; action: 'decrypt'; bytes: ArrayBuffer; password: string };
+export interface QpdfWorkerRequest {
+  id: number;
+  action: 'decrypt';
+  bytes: ArrayBuffer;
+  password: string;
+}
 
 export type QpdfWorkerResponse =
-  | { id: number; ok: true; result: QpdfInspection | QpdfDecryptionResult }
+  | { id: number; ok: true; result: QpdfDecryptionResult }
   | { id: number; ok: false; error: { code: QpdfErrorCode; message: string } };

@@ -1,7 +1,6 @@
 import type {
   QpdfDecryptionResult,
   QpdfErrorCode,
-  QpdfInspection,
   QpdfWorkerRequest,
   QpdfWorkerResponse,
 } from './qpdf.protocol';
@@ -24,15 +23,14 @@ function abortError(): Error {
   return error;
 }
 
-function callWorker<T>(
-  action: 'inspect' | 'decrypt',
+export function decryptWithQpdf(
   bytes: Uint8Array,
-  password: string | undefined,
+  password: string,
   signal?: AbortSignal,
-): Promise<T> {
+): Promise<{ bytes: Uint8Array; warnings: string[] }> {
   if (signal?.aborted) return Promise.reject(signal.reason instanceof Error ? signal.reason : abortError());
 
-  return new Promise<T>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./qpdf.worker.ts', import.meta.url), { type: 'module' });
     const id = ++requestId;
     let settled = false;
@@ -57,8 +55,12 @@ function callWorker<T>(
       const response = event.data;
       if (response.id !== id) return;
       finish(() => {
-        if (response.ok) resolve(response.result as T);
-        else reject(new QpdfWorkerError(response.error.code, response.error.message));
+        if (!response.ok) {
+          reject(new QpdfWorkerError(response.error.code, response.error.message));
+          return;
+        }
+        const result = response.result as QpdfDecryptionResult;
+        resolve({ bytes: new Uint8Array(result.bytes), warnings: result.warnings });
       });
     };
 
@@ -70,36 +72,15 @@ function callWorker<T>(
 
     try {
       const copy = bytes.slice();
-      const request = {
+      const request: QpdfWorkerRequest = {
         id,
-        action,
+        action: 'decrypt',
         bytes: copy.buffer as ArrayBuffer,
-        ...(password !== undefined ? { password } : {}),
-      } as QpdfWorkerRequest;
+        password,
+      };
       worker.postMessage(request, [copy.buffer as ArrayBuffer]);
     } catch (error) {
       finish(() => reject(error));
     }
   });
-}
-
-export function inspectWithQpdf(
-  bytes: Uint8Array,
-  password?: string,
-  signal?: AbortSignal,
-): Promise<QpdfInspection> {
-  return callWorker<QpdfInspection>('inspect', bytes, password, signal);
-}
-
-export async function decryptWithQpdf(
-  bytes: Uint8Array,
-  password: string,
-  signal?: AbortSignal,
-): Promise<{ bytes: Uint8Array; pageCount: number; warnings: string[] }> {
-  const result = await callWorker<QpdfDecryptionResult>('decrypt', bytes, password, signal);
-  return {
-    bytes: new Uint8Array(result.bytes),
-    pageCount: result.pageCount,
-    warnings: result.warnings,
-  };
 }

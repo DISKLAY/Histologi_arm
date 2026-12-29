@@ -1,4 +1,4 @@
-import { check, configure, decrypt, inspect } from '@arshad-shah/qpdf-wasm';
+import { configure, decrypt } from '@arshad-shah/qpdf-wasm';
 import wasmUrl from '@arshad-shah/qpdf-wasm/qpdf.wasm?url';
 import type {
   QpdfErrorCode,
@@ -46,27 +46,7 @@ function errorMessage(error: unknown): string {
 scope.addEventListener('message', (event) => {
   const request = event.data;
   void (async () => {
-    const bytes = new Uint8Array(request.bytes);
-
-    if (request.action === 'inspect') {
-      const result = await inspect(bytes, request.password);
-      scope.postMessage({ id: request.id, ok: true, result });
-      return;
-    }
-
-    const decrypted = await decrypt(bytes, request.password);
-    const [checked, inspection] = await Promise.all([
-      check(decrypted.bytes),
-      inspect(decrypted.bytes),
-    ]);
-
-    if (inspection.encrypted || inspection.needsPassword) {
-      throw new Error('QPDF вернул зашифрованный файл вместо расшифрованного.');
-    }
-    if (!Number.isInteger(inspection.pageCount) || (inspection.pageCount ?? 0) < 1) {
-      throw new Error('QPDF не подтвердил наличие страниц в расшифрованном PDF.');
-    }
-
+    const decrypted = await decrypt(new Uint8Array(request.bytes), request.password);
     const output = decrypted.bytes.slice();
     const outputBuffer = output.buffer as ArrayBuffer;
     scope.postMessage({
@@ -74,12 +54,7 @@ scope.addEventListener('message', (event) => {
       ok: true,
       result: {
         bytes: outputBuffer,
-        pageCount: inspection.pageCount,
-        warnings: [
-          ...decrypted.warnings,
-          ...checked.warnings,
-          ...inspection.warnings,
-        ],
+        warnings: decrypted.warnings,
       },
     }, [outputBuffer]);
   })().catch((error: unknown) => {

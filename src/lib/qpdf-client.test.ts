@@ -31,40 +31,35 @@ describe('QPDF worker client', () => {
     MockWorker.instances = [];
   });
 
-  it('transfers a copy of the input and returns inspection data', async () => {
+  it('transfers a copy of the input and returns decrypted bytes', async () => {
     vi.stubGlobal('Worker', MockWorker);
+    const { decryptWithQpdf } = await import('./qpdf');
     const input = new Uint8Array([1, 2, 3]);
-    const { inspectWithQpdf } = await import('./qpdf');
-    const promise = inspectWithQpdf(input, 'secret');
+    const promise = decryptWithQpdf(input, 'secret');
     const worker = MockWorker.instances[0];
-    expect(worker.request?.action).toBe('inspect');
+
+    expect(worker.request?.action).toBe('decrypt');
     expect(worker.request?.password).toBe('secret');
     expect(worker.request?.bytes).toBeInstanceOf(ArrayBuffer);
     expect(input).toEqual(new Uint8Array([1, 2, 3]));
 
+    const output = new Uint8Array([4, 5, 6]);
     worker.respond({
       id: worker.request!.id,
       ok: true,
-      result: {
-        encrypted: true,
-        needsPassword: false,
-        pdfVersion: '1.7',
-        pageCount: 1,
-        warnings: [],
-        stdout: '',
-        stderr: '',
-      },
+      result: { bytes: output.buffer, warnings: [] },
     });
-    await expect(promise).resolves.toMatchObject({ encrypted: true, pageCount: 1 });
+    await expect(promise).resolves.toMatchObject({ bytes: new Uint8Array([4, 5, 6]), warnings: [] });
     expect(worker.terminated).toBe(true);
   });
 
   it('terminates the worker when the request is aborted', async () => {
     vi.stubGlobal('Worker', MockWorker);
+    const { decryptWithQpdf } = await import('./qpdf');
     const controller = new AbortController();
-    const { inspectWithQpdf } = await import('./qpdf');
-    const promise = inspectWithQpdf(new Uint8Array([1]), undefined, controller.signal);
+    const promise = decryptWithQpdf(new Uint8Array([1]), 'secret', controller.signal);
     const worker = MockWorker.instances[0];
+
     controller.abort();
     await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
     expect(worker.terminated).toBe(true);
