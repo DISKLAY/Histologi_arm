@@ -27,8 +27,7 @@ scope.addEventListener('message', (event) => {
   const request = event.data;
   void (async () => {
     const output = await runGhostscript(new Uint8Array(request.bytes), argsForPreset(request.preset));
-    const result = output.slice();
-    const buffer = result.buffer as ArrayBuffer;
+    const buffer = output.buffer as ArrayBuffer;
     scope.postMessage({ id: request.id, ok: true, bytes: buffer }, [buffer]);
   })().catch((error: unknown) => {
     scope.postMessage({
