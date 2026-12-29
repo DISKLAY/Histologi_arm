@@ -32,11 +32,13 @@ interface SelectedFile {
   file: File;
   bytes: Uint8Array;
   pageCount?: number;
+  signatureFieldCount: number;
 }
 
 interface DecryptedPdf {
   bytes: Uint8Array;
   pageCount: number;
+  signatureFieldCount: number;
 }
 
 interface PendingPasswordRequest {
@@ -261,6 +263,8 @@ export default function App() {
   const [passwordValue, setPasswordValue] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordChecking, setPasswordChecking] = useState(false);
+  const [signatureWarning, setSignatureWarning] = useState<string[] | null>(null);
+  const signatureWarningConfirmedRef = useRef(false);
   const activeRef = useRef(active);
   const addingRef = useRef(false);
   const pendingPasswordRef = useRef<PendingPasswordRequest | null>(null);
@@ -281,6 +285,8 @@ export default function App() {
     setResult(null);
     setError(null);
     setProgress({ phase: '', progress: 0 });
+    signatureWarningConfirmedRef.current = false;
+    setSignatureWarning(null);
     if (window.matchMedia('(max-width: 740px)').matches) {
       window.requestAnimationFrame(() => {
         document.querySelector('.operation-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -343,19 +349,24 @@ export default function App() {
           const bytes = await fileToBytes(file);
           let processedBytes = bytes;
           let pages: number | undefined;
+          let signatureFieldCount = 0;
           if (isPdf(file)) {
-            const { decryptPdf, getPdfPageCount, loadPdfJsDocument, tryDecryptPdfWithoutPassword, validatePdfPassword } = await import('./lib/pdf');
+            const {
+              decryptPdf,
+              getPdfPageCount,
+              inspectPdfDocument,
+              tryDecryptPdfWithoutPassword,
+            } = await import('./lib/pdf');
             try {
               pages = await getPdfPageCount(bytes);
+              const inspection = await inspectPdfDocument(bytes);
+              signatureFieldCount = inspection.signatureFieldCount;
             } catch (error) {
               if (!isEncryptedPdfError(error)) {
                 try {
-                  const pdfDocument = await loadPdfJsDocument(bytes);
-                  try {
-                    pages = pdfDocument.numPages;
-                  } finally {
-                    await pdfDocument.destroy();
-                  }
+                  const inspection = await inspectPdfDocument(bytes);
+                  pages = inspection.pageCount;
+                  signatureFieldCount = inspection.signatureFieldCount;
                 } catch (pdfError) {
                   throw new Error(
                     'Не удалось прочитать PDF. Проверьте, что файл не повреждён и использует поддерживаемое шифрование.',
@@ -367,27 +378,39 @@ export default function App() {
                 if (unlocked) {
                   processedBytes = unlocked.bytes;
                   pages = unlocked.pageCount;
+                  signatureFieldCount = unlocked.signatureFieldCount;
                 } else {
                   const decrypted = await requestPassword(
                     file.name,
                     async (password) => {
-                      const expectedPages = await validatePdfPassword(bytes, password);
+                      const inspection = await inspectPdfDocument(bytes, password);
                       const decryptedBytes = await decryptPdf(bytes, password);
                       const pageCount = await getPdfPageCount(decryptedBytes);
-                      if (pageCount !== expectedPages) {
+                      if (pageCount !== inspection.pageCount) {
                         throw new Error('Не удалось расшифровать PDF без потери страниц. Проверьте пароль или файл.');
                       }
-                      return { bytes: decryptedBytes, pageCount };
+                      return {
+                        bytes: decryptedBytes,
+                        pageCount,
+                        signatureFieldCount: inspection.signatureFieldCount,
+                      };
                     },
                   );
                   if (!decrypted) continue;
                   processedBytes = decrypted.bytes;
                   pages = decrypted.pageCount;
+                  signatureFieldCount = decrypted.signatureFieldCount;
                 }
               }
             }
           }
-          additions.push({ id: makeId(), file, bytes: processedBytes, pageCount: pages });
+          additions.push({
+            id: makeId(),
+            file,
+            bytes: processedBytes,
+            pageCount: pages,
+            signatureFieldCount,
+          });
         } catch (caught) {
           // A bad file should not discard other valid files from the same batch.
           if (activeRef.current === targetOperation) setError(friendlyError(caught));
@@ -409,6 +432,8 @@ export default function App() {
 
   const removeFile = (id: string) => {
     setFiles((current) => current.filter((file) => file.id !== id));
+    signatureWarningConfirmedRef.current = false;
+    setSignatureWarning(null);
     setResult(null);
     setError(null);
   };
@@ -436,6 +461,13 @@ export default function App() {
 
   const runOperation = async () => {
     if (!canRun()) return;
+    const signedFiles = files.filter((file) => file.signatureFieldCount > 0);
+    if (signedFiles.length && !signatureWarningConfirmedRef.current) {
+      setSignatureWarning(signedFiles.map((file) => file.file.name));
+      return;
+    }
+    signatureWarningConfirmedRef.current = false;
+    setSignatureWarning(null);
     setBusy(true);
     setError(null);
     setResult(null);
@@ -665,6 +697,42 @@ export default function App() {
           <a href="https://github.com/DISKLAY/Histologi_arm" target="_blank" rel="noreferrer">Открытый код на GitHub <Icon name="arrow" size={14} /></a>
         </div>
       </footer>
+
+      {signatureWarning && (
+        <Modal
+          title="Обнаружены поля цифровой подписи"
+          onClose={() => {
+            signatureWarningConfirmedRef.current = false;
+            setSignatureWarning(null);
+          }}
+        >
+          <p>В выбранных PDF есть поля цифровой подписи. Они могут быть пустыми или содержать подпись.</p>
+          <p>Обработка изменит документ. Даже если видимое изображение подписи сохранится, её криптографическая действительность после изменения PDF не сохранится.</p>
+          <ul className="signature-warning-files">
+            {signatureWarning.map((name, index) => <li key={name + index}>{name}</li>)}
+          </ul>
+          <p className="modal-note">Если важно сохранить действительность подписей, отмените операцию и оставьте исходные файлы без изменений.</p>
+          <div className="password-actions">
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                signatureWarningConfirmedRef.current = false;
+                setSignatureWarning(null);
+              }}
+            >Отмена</button>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => {
+                signatureWarningConfirmedRef.current = true;
+                setSignatureWarning(null);
+                void runOperation();
+              }}
+            >Продолжить</button>
+          </div>
+        </Modal>
+      )}
 
       {passwordRequest && (
         <Modal title="Введите пароль PDF" onClose={() => { if (!passwordChecking) cancelPassword(); }}>

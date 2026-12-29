@@ -33,12 +33,33 @@ export async function getPdfPageCount(bytes: Uint8Array): Promise<number> {
   return document.getPageCount();
 }
 
+export interface PdfInspection {
+  pageCount: number;
+  signatureFieldCount: number;
+}
+
+export async function inspectPdfDocument(
+  bytes: Uint8Array,
+  password?: string,
+): Promise<PdfInspection> {
+  const document = await loadPdfJsDocument(bytes, password);
+  try {
+    const fields = await document.getFieldObjects();
+    const signatureFieldCount = fields
+      ? Object.values(fields).flat().filter((field) => field.type === 'signature').length
+      : 0;
+    return { pageCount: document.numPages, signatureFieldCount };
+  } finally {
+    await document.destroy();
+  }
+}
+
 export async function tryDecryptPdfWithoutPassword(
   bytes: Uint8Array,
-): Promise<{ bytes: Uint8Array; pageCount: number } | null> {
-  let document: PDFDocumentProxy;
+): Promise<{ bytes: Uint8Array; pageCount: number; signatureFieldCount: number } | null> {
+  let inspection: PdfInspection;
   try {
-    document = await loadPdfJsDocument(bytes);
+    inspection = await inspectPdfDocument(bytes);
   } catch (error) {
     const name = error instanceof Error ? error.name : '';
     const message = error instanceof Error ? error.message : String(error);
@@ -48,28 +69,20 @@ export async function tryDecryptPdfWithoutPassword(
     throw error;
   }
 
-  let expectedPages: number;
-  try {
-    expectedPages = document.numPages;
-  } finally {
-    await document.destroy();
-  }
-
   const decryptedBytes = await decryptPdf(bytes, '');
   const pageCount = await getPdfPageCount(decryptedBytes);
-  if (pageCount !== expectedPages) {
+  if (pageCount !== inspection.pageCount) {
     throw new Error('Не удалось снять ограничения PDF без потери страниц. Исходный документ не изменён.');
   }
-  return { bytes: decryptedBytes, pageCount };
+  return {
+    bytes: decryptedBytes,
+    pageCount,
+    signatureFieldCount: inspection.signatureFieldCount,
+  };
 }
 
 export async function validatePdfPassword(bytes: Uint8Array, password: string): Promise<number> {
-  const document = await loadPdfJsDocument(bytes, password);
-  try {
-    return document.numPages;
-  } finally {
-    await document.destroy();
-  }
+  return (await inspectPdfDocument(bytes, password)).pageCount;
 }
 
 export async function decryptPdf(bytes: Uint8Array, password: string): Promise<Uint8Array> {
