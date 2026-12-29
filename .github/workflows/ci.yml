@@ -29,6 +29,8 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Verify QPDF WASM is precached
+        run: npm run check:qpdf-precache
       - name: Benchmark QPDF memory baseline
         run: npm run benchmark:qpdf
       - name: QPDF browser Worker smoke
