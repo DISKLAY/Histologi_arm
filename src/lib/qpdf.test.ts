@@ -1,12 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
-import { check, decrypt, encrypt, inspect } from '@arshad-shah/qpdf-wasm';
+import { degrees, PDFDocument } from 'pdf-lib';
+import { check, decrypt, encrypt, inspect, run } from '@arshad-shah/qpdf-wasm';
 
 async function makePdf(): Promise<Uint8Array> {
   const document = await PDFDocument.create();
   document.addPage([300, 400]);
   document.setTitle('QPDF integration fixture');
   return document.save();
+}
+
+async function encryptWithLegacyAlgorithm(
+  source: Uint8Array,
+  bits: '40' | '128',
+  useAes: 'y' | 'n',
+): Promise<Uint8Array> {
+  const result = await run([
+    '--allow-weak-crypto',
+    '--encrypt',
+    '--user-password=legacy-user',
+    '--owner-password=legacy-owner',
+    '--bits=' + bits,
+    '--use-aes=' + useAes,
+    '--',
+    'input.pdf',
+    'output.pdf',
+  ], { 'input.pdf': source });
+
+  const output = result.files['output.pdf'];
+  if (!output) {
+    throw new Error('QPDF did not produce the encrypted ' + bits + '-bit fixture: ' + result.stderr);
+  }
+  return output;
 }
 
 describe('QPDF WASM integration', () => {
@@ -32,6 +56,66 @@ describe('QPDF WASM integration', () => {
     const after = await inspect(plain.bytes);
     expect(after.encrypted).toBe(false);
     expect(after.pageCount).toBe(1);
+  });
+
+  it.each([
+    { label: 'RC4-40', bits: '40' as const, aes: 'n' as const },
+    { label: 'RC4-128', bits: '128' as const, aes: 'n' as const },
+    { label: 'AES-128', bits: '128' as const, aes: 'y' as const },
+  ])('decrypts $label PDFs', async ({ bits, aes }) => {
+    const encrypted = await encryptWithLegacyAlgorithm(await makePdf(), bits, aes);
+    const inspection = await inspect(encrypted, 'legacy-user');
+    expect(inspection.encrypted).toBe(true);
+    expect(inspection.needsPassword).toBe(false);
+
+    const plain = await decrypt(encrypted, 'legacy-user');
+    expect((await inspect(plain.bytes)).encrypted).toBe(false);
+    expect((await inspect(plain.bytes)).pageCount).toBe(1);
+  });
+
+  it('preserves page rotations, AcroForm values and core metadata', async () => {
+    const document = await PDFDocument.create();
+    const pages = [0, 90, 180, 270].map((angle) => {
+      const page = document.addPage([300, 400]);
+      page.setRotation(degrees(angle));
+      return page;
+    });
+
+    const form = document.getForm();
+    const textField = form.createTextField('qa_field');
+    textField.setText('Keep this value');
+    textField.addToPage(pages[0], { x: 20, y: 20, width: 160, height: 24 });
+
+    const checkbox = form.createCheckBox('qa_checkbox');
+    checkbox.check();
+    checkbox.addToPage(pages[0], { x: 20, y: 55, width: 18, height: 18 });
+
+    const dropdown = form.createDropdown('qa_dropdown');
+    dropdown.addOptions(['A', 'B']);
+    dropdown.select('B');
+    dropdown.addToPage(pages[0], { x: 20, y: 90, width: 120, height: 24 });
+
+    document.setTitle('Fidelity fixture');
+    document.setAuthor('QPDF test');
+    document.setSubject('Rotation and AcroForm preservation');
+
+    const encrypted = await encrypt(await document.save(), {
+      userPassword: 'fidelity-password',
+      ownerPassword: 'fidelity-owner',
+    });
+    const decrypted = await decrypt(encrypted.bytes, 'fidelity-password');
+    const restored = await PDFDocument.load(decrypted.bytes);
+
+    expect(restored.getPageCount()).toBe(4);
+    expect(restored.getPages().map((page) => page.getRotation().angle)).toEqual([0, 90, 180, 270]);
+    expect(restored.getTitle()).toBe('Fidelity fixture');
+    expect(restored.getAuthor()).toBe('QPDF test');
+    expect(restored.getSubject()).toBe('Rotation and AcroForm preservation');
+
+    const restoredForm = restored.getForm();
+    expect(restoredForm.getTextField('qa_field').getText()).toBe('Keep this value');
+    expect(restoredForm.getCheckBox('qa_checkbox').isChecked()).toBe(true);
+    expect(restoredForm.getDropdown('qa_dropdown').getSelected()).toEqual(['B']);
   });
 
   it('rejects a wrong password with a typed error', async () => {
