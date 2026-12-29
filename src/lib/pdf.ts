@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { assetUrl } from './assets';
-import { GhostscriptError, runGhostscript } from './ghostscript';
+import { decryptWithQpdf } from './qpdf';
 import { fileBaseName, resultName } from './files';
 import type { ProgressCallback } from './files';
 
@@ -73,25 +73,24 @@ export async function validatePdfPassword(bytes: Uint8Array, password: string): 
 }
 
 export async function decryptPdf(bytes: Uint8Array, password: string): Promise<Uint8Array> {
+  const decrypted = await decryptWithQpdf(bytes, password);
+  let document: PDFDocumentProxy;
   try {
-    return await runGhostscript(bytes, [
-      '-q',
-      '-dBATCH',
-      '-dNOPAUSE',
-      '-dSAFER',
-      '-sDEVICE=pdfwrite',
-      '-dCompatibilityLevel=1.7',
-      `-sPDFPassword=${password}`,
-    ]);
+    document = await loadPdfJsDocument(decrypted.bytes);
   } catch (error) {
-    if (error instanceof GhostscriptError) {
-      throw new Error(
-        'Ghostscript не смог расшифровать PDF. Проверьте пароль, формат шифрования и целостность файла.',
-        { cause: error },
-      );
-    }
-    throw error;
+    throw new Error(
+      'QPDF создал результат, который PDF.js не смог открыть. Исходный документ не изменён.',
+      { cause: error },
+    );
   }
+  try {
+    if (document.numPages < 1) {
+      throw new Error('Расшифрованный PDF не содержит страниц.');
+    }
+  } finally {
+    await document.destroy();
+  }
+  return decrypted.bytes;
 }
 
 export async function mergePdfs(
