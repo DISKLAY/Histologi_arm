@@ -347,21 +347,21 @@ export default function App() {
                 processedBytes = unlocked.bytes;
                 pages = unlocked.pageCount;
               } else {
-              const decrypted = await requestPassword(
-                file.name,
-                async (password) => {
-                  const expectedPages = await validatePdfPassword(bytes, password);
-                  const decryptedBytes = await decryptPdf(bytes, password);
-                  const pageCount = await getPdfPageCount(decryptedBytes);
-                  if (pageCount !== expectedPages) {
-                    throw new Error('Не удалось расшифровать PDF без потери страниц. Проверьте пароль или файл.');
-                  }
-                  return { bytes: decryptedBytes, pageCount };
-                },
-              );
-              if (!decrypted) return;
-              processedBytes = decrypted.bytes;
-              pages = decrypted.pageCount;
+                const decrypted = await requestPassword(
+                  file.name,
+                  async (password) => {
+                    const expectedPages = await validatePdfPassword(bytes, password);
+                    const decryptedBytes = await decryptPdf(bytes, password);
+                    const pageCount = await getPdfPageCount(decryptedBytes);
+                    if (pageCount !== expectedPages) {
+                      throw new Error('Не удалось расшифровать PDF без потери страниц. Проверьте пароль или файл.');
+                    }
+                    return { bytes: decryptedBytes, pageCount };
+                  },
+                );
+                if (!decrypted) return;
+                processedBytes = decrypted.bytes;
+                pages = decrypted.pageCount;
               }
             }
           }
@@ -641,7 +641,7 @@ export default function App() {
       </footer>
 
       {passwordRequest && (
-        <Modal title="Введите пароль PDF" onClose={cancelPassword}>
+        <Modal title="Введите пароль PDF" onClose={() => { if (!passwordChecking) cancelPassword(); }}>
           <form onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
             <p>Для файла <strong className="password-file-name">{passwordRequest.fileName}</strong> нужен пароль.</p>
             <label className="field password-field">
