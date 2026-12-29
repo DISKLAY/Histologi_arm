@@ -325,55 +325,72 @@ export default function App() {
     if (!incoming.length || busy || addingRef.current) return;
     addingRef.current = true;
     const targetOperation = activeRef.current;
-    const selected = targetOperation === 'merge' || targetOperation === 'images-to-pdf' ? incoming : incoming.slice(0, 1);
+    const canAppend = targetOperation === 'merge' || targetOperation === 'images-to-pdf';
+    const selected = canAppend ? incoming : incoming.slice(0, 1);
     setAdding(true);
     setError(null);
     setResult(null);
     const additions: SelectedFile[] = [];
     try {
       for (const file of selected) {
-        const bytes = await fileToBytes(file);
-        let processedBytes = bytes;
-        let pages: number | undefined;
-        if (isPdf(file)) {
-          const { decryptPdf, getPdfPageCount, validatePdfPassword } = await import('./lib/pdf');
-          try {
-            pages = await getPdfPageCount(bytes);
-          } catch (error) {
-            if (!isEncryptedPdfError(error)) {
-              pages = undefined;
-            } else {
-              const { tryDecryptPdfWithoutPassword } = await import('./lib/pdf');
-              const unlocked = await tryDecryptPdfWithoutPassword(bytes);
-              if (unlocked) {
-                processedBytes = unlocked.bytes;
-                pages = unlocked.pageCount;
+        try {
+          const bytes = await fileToBytes(file);
+          let processedBytes = bytes;
+          let pages: number | undefined;
+          if (isPdf(file)) {
+            const { decryptPdf, getPdfPageCount, loadPdfJsDocument, tryDecryptPdfWithoutPassword, validatePdfPassword } = await import('./lib/pdf');
+            try {
+              pages = await getPdfPageCount(bytes);
+            } catch (error) {
+              if (!isEncryptedPdfError(error)) {
+                try {
+                  const pdfDocument = await loadPdfJsDocument(bytes);
+                  try {
+                    pages = pdfDocument.numPages;
+                  } finally {
+                    await pdfDocument.destroy();
+                  }
+                } catch (pdfError) {
+                  throw new Error(
+                    'Не удалось прочитать PDF. Проверьте, что файл не повреждён и использует поддерживаемое шифрование.',
+                    { cause: pdfError },
+                  );
+                }
               } else {
-                const decrypted = await requestPassword(
-                  file.name,
-                  async (password) => {
-                    const expectedPages = await validatePdfPassword(bytes, password);
-                    const decryptedBytes = await decryptPdf(bytes, password);
-                    const pageCount = await getPdfPageCount(decryptedBytes);
-                    if (pageCount !== expectedPages) {
-                      throw new Error('Не удалось расшифровать PDF без потери страниц. Проверьте пароль или файл.');
-                    }
-                    return { bytes: decryptedBytes, pageCount };
-                  },
-                );
-                if (!decrypted) return;
-                processedBytes = decrypted.bytes;
-                pages = decrypted.pageCount;
+                const unlocked = await tryDecryptPdfWithoutPassword(bytes);
+                if (unlocked) {
+                  processedBytes = unlocked.bytes;
+                  pages = unlocked.pageCount;
+                } else {
+                  const decrypted = await requestPassword(
+                    file.name,
+                    async (password) => {
+                      const expectedPages = await validatePdfPassword(bytes, password);
+                      const decryptedBytes = await decryptPdf(bytes, password);
+                      const pageCount = await getPdfPageCount(decryptedBytes);
+                      if (pageCount !== expectedPages) {
+                        throw new Error('Не удалось расшифровать PDF без потери страниц. Проверьте пароль или файл.');
+                      }
+                      return { bytes: decryptedBytes, pageCount };
+                    },
+                  );
+                  if (!decrypted) continue;
+                  processedBytes = decrypted.bytes;
+                  pages = decrypted.pageCount;
+                }
               }
             }
           }
+          additions.push({ id: makeId(), file, bytes: processedBytes, pageCount: pages });
+        } catch (caught) {
+          // A bad file should not discard other valid files from the same batch.
+          if (activeRef.current === targetOperation) setError(friendlyError(caught));
         }
-        additions.push({ id: makeId(), file, bytes: processedBytes, pageCount: pages });
         if (activeRef.current !== targetOperation) return;
       }
       if (activeRef.current !== targetOperation) return;
       setFiles((current) => {
-        const canAppend = targetOperation === 'merge' || targetOperation === 'images-to-pdf';
+        if (!additions.length) return current;
         return canAppend ? [...current, ...additions] : additions;
       });
     } catch (caught) {
