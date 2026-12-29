@@ -38,7 +38,7 @@
 
 ## Шрифты и интерфейс
 
-- Noto Sans: SIL Open Font License 1.1; лицензия в `public/licenses/noto-sans-LICENSE.txt`.
+- PT Sans и PT Serif: SIL Open Font License 1.1; лицензии в `public/licenses/pt-sans-LICENSE.txt` и `public/licenses/pt-serif-LICENSE.txt`.
 - React, React DOM и остальные npm-зависимости распространяются со своими лицензиями в `node_modules` при установке из lockfile. Их исходные пакеты доступны через https://www.npmjs.com/ и репозитории, указанные в `package.json` каждого пакета.
 
 ## Исходный код приложения
