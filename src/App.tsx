@@ -335,7 +335,7 @@ export default function App() {
   };
 
   const addFiles = async (incoming: File[]) => {
-    if (!incoming.length || busy || addingRef.current) return;
+    if (!incoming.length || busy || addingRef.current || signatureWarning) return;
     addingRef.current = true;
     const targetOperation = activeRef.current;
     const canAppend = targetOperation === 'merge' || targetOperation === 'images-to-pdf';
@@ -434,6 +434,7 @@ export default function App() {
   };
 
   const removeFile = (id: string) => {
+    if (signatureWarning) return;
     setFiles((current) => current.filter((file) => file.id !== id));
     signatureWarningConfirmedRef.current = false;
     setSignatureWarning(null);
@@ -463,7 +464,10 @@ export default function App() {
   };
 
   const runOperation = async () => {
-    if (!canRun()) return;
+    if (!canRun()) {
+      signatureWarningConfirmedRef.current = false;
+      return;
+    }
     const signedFiles = files.filter((file) => file.signatureFieldCount > 0);
     if (signedFiles.length && !signatureWarningConfirmedRef.current) {
       setSignatureWarning(signedFiles.map((file) => file.file.name));
