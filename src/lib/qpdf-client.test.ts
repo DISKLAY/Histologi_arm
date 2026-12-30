@@ -71,7 +71,7 @@ describe('QPDF worker client', () => {
     const { assertQpdfInputSize, QPDF_MAX_INPUT_BYTES, decryptWithQpdf } = await import('./qpdf');
     const input = new Uint8Array(QPDF_MAX_INPUT_BYTES + 1);
 
-    expect(() => assertQpdfInputSize(input)).toThrow('лимит 10 МБ');
+    expect(() => assertQpdfInputSize(input)).toThrow('лимит 10 МиБ');
     await expect(decryptWithQpdf(input, 'secret')).rejects.toMatchObject({
       code: 'FILE_TOO_LARGE',
     });
@@ -91,6 +91,53 @@ describe('QPDF worker client', () => {
       result: { encrypted: true, needsPassword: true, pageCount: 2 },
     });
     await expect(promise).resolves.toMatchObject({ encrypted: true, needsPassword: true, pageCount: 2 });
+    expect(worker.terminated).toBe(true);
+  });
+
+  it('blocks an oversized encrypted PDF based on the QPDF preflight result', async () => {
+    vi.stubGlobal('Worker', MockWorker);
+    const { assertLargePdfSecurity, QPDF_MAX_INPUT_BYTES } = await import('./qpdf');
+    const promise = assertLargePdfSecurity(new Uint8Array(QPDF_MAX_INPUT_BYTES + 1));
+    const worker = MockWorker.instances[0];
+
+    worker.respond({
+      id: worker.request!.id,
+      action: 'inspect',
+      ok: true,
+      result: { encrypted: true, needsPassword: false, pageCount: null },
+    });
+    await expect(promise).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+    expect(worker.terminated).toBe(true);
+  });
+
+  it('fails closed when QPDF cannot inspect an oversized PDF', async () => {
+    vi.stubGlobal('Worker', MockWorker);
+    const { assertLargePdfSecurity, QPDF_MAX_INPUT_BYTES } = await import('./qpdf');
+    const promise = assertLargePdfSecurity(new Uint8Array(QPDF_MAX_INPUT_BYTES + 1));
+    const worker = MockWorker.instances[0];
+
+    worker.respond({
+      id: worker.request!.id,
+      ok: false,
+      error: { code: 'WASM_ERROR', message: 'inspection failed' },
+    });
+    await expect(promise).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+    expect(worker.terminated).toBe(true);
+  });
+
+  it('allows an oversized PDF when QPDF confirms it is not encrypted', async () => {
+    vi.stubGlobal('Worker', MockWorker);
+    const { assertLargePdfSecurity, QPDF_MAX_INPUT_BYTES } = await import('./qpdf');
+    const promise = assertLargePdfSecurity(new Uint8Array(QPDF_MAX_INPUT_BYTES + 1));
+    const worker = MockWorker.instances[0];
+
+    worker.respond({
+      id: worker.request!.id,
+      action: 'inspect',
+      ok: true,
+      result: { encrypted: false, needsPassword: false, pageCount: 1 },
+    });
+    await expect(promise).resolves.toBeUndefined();
     expect(worker.terminated).toBe(true);
   });
 

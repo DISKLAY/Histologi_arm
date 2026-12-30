@@ -3,11 +3,13 @@ import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { PDFDocument } from 'pdf-lib';
 import { encrypt } from '@arshad-shah/qpdf-wasm';
 
 const root = process.cwd();
 const fixturePath = join(root, 'public', 'qpdf-smoke-input.pdf');
+const largeEncryptedFixturePath = join(root, 'public', 'qpdf-large-encrypted-smoke.pdf');
 const signatureFixturePath = join(root, 'public', 'qpdf-signature-smoke.pdf');
 const ghostscriptFixturePath = join(root, 'public', 'ghostscript-smoke-input.pdf');
 const serverUrl = 'http://127.0.0.1:4179/scripts/qpdf-smoke.html';
@@ -111,6 +113,18 @@ async function createFixture() {
     ownerPassword: 'browser-qpdf-owner',
   });
   await writeFile(fixturePath, encrypted.bytes);
+
+  const largeDocument = await PDFDocument.create();
+  largeDocument.addPage([300, 400]);
+  await largeDocument.attach(new Uint8Array(randomBytes(11 * 1024 * 1024)), 'large-smoke-attachment.bin', {
+    mimeType: 'application/octet-stream',
+  });
+  const largeEncrypted = await encrypt(await largeDocument.save(), {
+    userPassword: 'large-smoke-password',
+    ownerPassword: 'large-smoke-owner',
+  });
+  await writeFile(largeEncryptedFixturePath, largeEncrypted.bytes);
+
   const signatureEncrypted = await encrypt(makeSignatureFieldPdf(), {
     userPassword: 'signature-smoke-password',
     ownerPassword: 'signature-smoke-owner',
@@ -225,6 +239,7 @@ async function main() {
     await stopChild(browserProcess, true);
     await stopChild(server);
     await rm(fixturePath, { force: true });
+    await rm(largeEncryptedFixturePath, { force: true });
     await rm(signatureFixturePath, { force: true });
     await rm(ghostscriptFixturePath, { force: true });
     await rm(profile, { recursive: true, force: true });

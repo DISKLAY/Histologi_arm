@@ -112,7 +112,7 @@ function friendlyError(error: unknown): string {
   if (code === 'UNSUPPORTED_ENCRYPTION') return 'Этот тип шифрования PDF пока не поддерживается.';
   if (code === 'CORRUPT_PDF') return 'Не удалось прочитать PDF. Файл повреждён или имеет некорректную структуру.';
   if (code === 'WASM_ERROR') return 'Не удалось загрузить локальный модуль обработки PDF. Перезагрузите приложение и попробуйте ещё раз.';
-  if (code === 'FILE_TOO_LARGE') return 'Зашифрованный PDF превышает лимит 10 МБ для безопасной расшифровки на устройстве.';
+  if (code === 'FILE_TOO_LARGE') return 'PDF превышает лимит 10 МиБ для расшифровки или его не удалось безопасно проверить. Обработка остановлена.';
   if (/[А-Яа-яЁё]/.test(message)) return message;
   if (/unsupported.*(encryption|security)|security handler.*unsupported/i.test(message)) return 'Этот тип шифрования PDF пока не поддерживается.';
   if (/encrypt|password/i.test(message)) return 'Неверный пароль или PDF повреждён. Проверьте пароль и попробуйте ещё раз.';
@@ -358,19 +358,9 @@ export default function App() {
               getPdfPageCount,
               inspectPdfDocument,
               tryDecryptPdfWithoutPassword,
-              assertQpdfInputSize,
-              inspectPdfSecurity,
-              QPDF_MAX_INPUT_BYTES,
+              assertLargePdfSecurity,
             } = await import('./lib/pdf');
-            if (bytes.byteLength > QPDF_MAX_INPUT_BYTES) {
-              let security: { encrypted: boolean } | undefined;
-              try {
-                security = await inspectPdfSecurity(bytes);
-              } catch {
-                // Fall back to PDF.js below so malformed or unsupported PDFs retain their usual errors.
-              }
-              if (security?.encrypted) assertQpdfInputSize(bytes);
-            }
+            await assertLargePdfSecurity(bytes);
             try {
               pages = await getPdfPageCount(bytes);
               const inspection = await inspectPdfDocument(bytes);
@@ -389,14 +379,12 @@ export default function App() {
                 }
               } else {
                 // Catch encrypted files even if the QPDF preflight could not inspect their structure.
-                assertQpdfInputSize(bytes);
                 const unlocked = await tryDecryptPdfWithoutPassword(bytes);
                 if (unlocked) {
                   processedBytes = unlocked.bytes;
                   pages = unlocked.pageCount;
                   signatureFieldCount = unlocked.signatureFieldCount;
                 } else {
-                  assertQpdfInputSize(bytes);
                   const decrypted = await requestPassword(
                     file.name,
                     async (password) => {
