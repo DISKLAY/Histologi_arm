@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { decryptWithQpdf, getDocument, loadPdf } = vi.hoisted(() => ({
+const { decryptWithQpdf, getDocument, loadPdf, runGhostscript } = vi.hoisted(() => ({
   decryptWithQpdf: vi.fn(),
   getDocument: vi.fn(),
   loadPdf: vi.fn(),
+  runGhostscript: vi.fn(),
 }));
 
 vi.mock('pdfjs-dist', () => ({
@@ -17,6 +18,11 @@ vi.mock('pdf-lib', () => ({
 
 vi.mock('./qpdf', () => ({
   decryptWithQpdf,
+}));
+
+vi.mock('./ghostscript', () => ({
+  GhostscriptError: class GhostscriptError extends Error {},
+  runGhostscript,
 }));
 
 import {
@@ -39,6 +45,7 @@ describe('расшифровка и проверка PDF через QPDF', () =>
     decryptWithQpdf.mockReset();
     getDocument.mockReset();
     loadPdf.mockReset();
+    runGhostscript.mockReset();
   });
 
   it('передаёт исходный PDF и пароль в QPDF и проверяет результат через PDF.js', async () => {
@@ -51,6 +58,7 @@ describe('расшифровка и проверка PDF через QPDF', () =>
     await expect(decryptPdf(input, 'пароль с пробелом')).resolves.toEqual(output);
 
     expect(decryptWithQpdf).toHaveBeenCalledWith(input, 'пароль с пробелом');
+    expect(runGhostscript).not.toHaveBeenCalled();
     expect(document.destroy).toHaveBeenCalledOnce();
   });
 
@@ -63,6 +71,7 @@ describe('расшифровка и проверка PDF через QPDF', () =>
     await expect(decryptPdf(new Uint8Array([1]), 'secret')).rejects.toMatchObject({
       code: 'UNSUPPORTED_ENCRYPTION',
     });
+    expect(runGhostscript).not.toHaveBeenCalled();
   });
 
   it('снимает ограничения без пароля и сохраняет сведения о полях подписи', async () => {
