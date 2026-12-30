@@ -71,7 +71,7 @@ describe('QPDF worker client', () => {
     const { assertQpdfInputSize, QPDF_MAX_INPUT_BYTES, decryptWithQpdf } = await import('./qpdf');
     const input = new Uint8Array(QPDF_MAX_INPUT_BYTES + 1);
 
-    expect(() => assertQpdfInputSize(input)).toThrow('лимит 10 МБ');
+    expect(() => assertQpdfInputSize(input)).toThrow('лимит 10 МиБ');
     await expect(decryptWithQpdf(input, 'secret')).rejects.toMatchObject({
       code: 'FILE_TOO_LARGE',
     });
