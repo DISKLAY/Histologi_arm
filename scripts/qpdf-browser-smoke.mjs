@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { PDFDocument } from 'pdf-lib';
 import { encrypt } from '@arshad-shah/qpdf-wasm';
 
@@ -115,7 +116,7 @@ async function createFixture() {
 
   const largeDocument = await PDFDocument.create();
   largeDocument.addPage([300, 400]);
-  await largeDocument.attach(new Uint8Array(11 * 1024 * 1024), 'large-smoke-attachment.bin', {
+  await largeDocument.attach(new Uint8Array(randomBytes(11 * 1024 * 1024)), 'large-smoke-attachment.bin', {
     mimeType: 'application/octet-stream',
   });
   const largeEncrypted = await encrypt(await largeDocument.save(), {
