@@ -14,9 +14,25 @@ export function assertQpdfInputSize(bytes: Uint8Array): void {
   if (bytes.byteLength > QPDF_MAX_INPUT_BYTES) {
     throw new QpdfWorkerError(
       'FILE_TOO_LARGE',
-      'Для расшифровки PDF действует лимит 10 МБ. Большие зашифрованные файлы могут превысить доступную память браузера.',
+      'Для расшифровки PDF действует лимит 10 МиБ. Большие зашифрованные файлы могут превысить доступную память браузера.',
     );
   }
+}
+
+export async function assertLargePdfSecurity(bytes: Uint8Array): Promise<void> {
+  if (bytes.byteLength <= QPDF_MAX_INPUT_BYTES) return;
+
+  let inspection: QpdfSecurityInspection;
+  try {
+    inspection = await inspectWithQpdf(bytes);
+  } catch (error) {
+    throw new QpdfWorkerError(
+      'FILE_TOO_LARGE',
+      'Не удалось безопасно проверить PDF размером больше 10 МиБ. Обработка такого файла остановлена, чтобы не допустить обхода ограничения расшифровки.',
+    );
+  }
+
+  if (inspection.encrypted) assertQpdfInputSize(bytes);
 }
 
 export class QpdfWorkerError extends Error {
